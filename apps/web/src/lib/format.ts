@@ -3,8 +3,12 @@ import { icuLocale } from '../i18n';
 /** Absolute time with visible timezone and Latin digits (doc/06 §3, doc/07 §5). */
 export function formatDateTime(iso: string, lang: string): string {
   return new Intl.DateTimeFormat(icuLocale(lang), {
-    dateStyle: 'medium',
-    timeStyle: 'medium',
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
     timeZoneName: 'short',
   }).format(new Date(iso));
 }
