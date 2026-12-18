@@ -105,7 +105,7 @@ export class OverviewService {
         FROM b LEFT JOIN participant_sessions ps
           ON ps.project_id = ${p.id}
          AND ps.joined_at > now() - make_interval(secs => ${windowSec}) - interval '1 day'
-         AND ps.joined_at <= b.t AND coalesce(ps.left_at, now()) > b.t
+         AND ps.joined_at <= b.t AND coalesce(ps.left_at, 'infinity'::timestamptz) > b.t
         GROUP BY b.t ORDER BY b.t`),
     );
     return {
