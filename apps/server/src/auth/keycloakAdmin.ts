@@ -19,6 +19,10 @@ export type KeycloakAdminConfig = {
 
 /** Short, secret-free hint from an error response (Keycloak returns `{"error": ...}` or a WWW-Authenticate header). */
 async function detail(res: Response): Promise<string> {
+  if (res.status === 401 || res.status === 403) {
+    // Keycloak 26.8 rejects service-account tokens that lack the `kc-admin-api` scope with a bare 401.
+    return 'service account rejected: it needs view-users, view-events and the kc-admin-api client scope (doc/02 §5.3)';
+  }
   const text = (await res.text().catch(() => '')).slice(0, 200);
   return `${res.headers.get('www-authenticate') ?? ''} ${text}`.trim();
 }

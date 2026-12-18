@@ -21,6 +21,7 @@ import { StatusBadge } from '../../components/ui/StatusBadge';
 import { EmptyState, ErrorState, Skeleton } from '../../components/ui/states';
 import { IdText } from '../../components/ui/IdText';
 import { ConfirmDialog, AlertDialog } from '../../components/ui/Dialog';
+import { ParticipantDrawer } from './ParticipantDrawer';
 import { useToast } from '../../components/ui/Toaster';
 import { ApiError } from '../../lib/api';
 import { useCan } from '../../lib/session';
@@ -106,11 +107,13 @@ function ParticipantRow({
   room,
   p,
   now,
+  onOpen,
 }: {
   project: string;
   room: string;
   p: ParticipantDto;
   now: number;
+  onOpen: (p: ParticipantDto) => void;
 }) {
   const { t, i18n } = useTranslation();
   const toast = useToast();
@@ -123,7 +126,14 @@ function ParticipantRow({
     <tr className="border-b border-border last:border-b-0">
       <td className="px-3 py-2">
         <div className="flex flex-col">
-          <span className="font-medium">{name}</span>
+          <button
+            type="button"
+            onClick={() => onOpen(p)}
+            aria-label={t('participant.details', { name })}
+            className="w-fit rounded font-medium text-accent underline-offset-4 hover:underline"
+          >
+            {name}
+          </button>
           <IdText value={p.identity} label={t('participant.identity')} />
         </div>
       </td>
@@ -220,6 +230,9 @@ export function RoomPage({ project, room, tab }: { project: string; room: string
   const canEnd = useCan('rooms:write');
   const now = useNow(1000);
   const [ending, setEnding] = useState(false);
+  // The drawer follows the live list: it shows the latest data and closes when they leave.
+  const [openSid, setOpenSid] = useState<string | null>(null);
+  const openP = participants.data?.find((x) => x.sid === openSid) ?? null;
 
   const back = (
     <Link
@@ -324,7 +337,14 @@ export function RoomPage({ project, room, tab }: { project: string; room: string
                 </thead>
                 <tbody>
                   {participants.data.map((p) => (
-                    <ParticipantRow key={p.sid} project={project} room={room} p={p} now={now} />
+                    <ParticipantRow
+                      key={p.sid}
+                      project={project}
+                      room={room}
+                      p={p}
+                      now={now}
+                      onOpen={(x) => setOpenSid(x.sid)}
+                    />
                   ))}
                 </tbody>
               </table>
@@ -344,6 +364,8 @@ export function RoomPage({ project, room, tab }: { project: string; room: string
           )}
         </Tabs.Content>
       </Tabs.Root>
+
+      <ParticipantDrawer project={project} room={room} p={openP} onClose={() => setOpenSid(null)} />
 
       {info.data ? (
         <EndRoomDialog

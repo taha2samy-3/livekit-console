@@ -17,6 +17,9 @@ oidc:
 keycloak:
   adminUrl: https://sso.example.com
   realm: company
+  # Service account for deprovisioning (doc/02 §5.3). It needs the realm-management roles
+  # view-users and view-events AND the `kc-admin-api` default client scope (Keycloak >= 26.8,
+  # otherwise the admin API answers 401). Platform > System shows when it is not working.
   adminClientId: livekit-console-admin
 
 otel:

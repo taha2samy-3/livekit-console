@@ -50,6 +50,43 @@ export function Dialog({
   );
 }
 
+const sheet =
+  'fixed inset-y-0 end-0 w-[min(30rem,100vw)] overflow-auto border-s border-border bg-surface-2 p-6 shadow-xl';
+
+/** Side drawer (doc/06 §3: quick details = drawer). Opens from the `end` edge, so it mirrors in RTL. */
+export function SideSheet({
+  open,
+  onOpenChange,
+  title,
+  children,
+}: {
+  open: boolean;
+  onOpenChange: (o: boolean) => void;
+  title: string;
+  children: ReactNode;
+}) {
+  const { t } = useTranslation();
+  return (
+    <RDialog.Root open={open} onOpenChange={onOpenChange}>
+      <RDialog.Portal>
+        <RDialog.Overlay className={overlay} />
+        <RDialog.Content className={sheet} aria-describedby={undefined}>
+          <div className="mb-4 flex items-start justify-between gap-4">
+            <RDialog.Title className="text-[20px] font-semibold">{title}</RDialog.Title>
+            <RDialog.Close
+              aria-label={t('common.close')}
+              className="inline-flex size-8 items-center justify-center rounded text-muted hover:text-text"
+            >
+              <X aria-hidden className="size-4" />
+            </RDialog.Close>
+          </div>
+          {children}
+        </RDialog.Content>
+      </RDialog.Portal>
+    </RDialog.Root>
+  );
+}
+
 /** Destructive confirmation (doc/06 §3): states the consequence; the caller may require typing a name. */
 export function ConfirmDialog({
   open,

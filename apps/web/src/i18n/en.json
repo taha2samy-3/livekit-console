@@ -171,7 +171,35 @@
     "removeTitle": "Remove {name} from the room?",
     "removeBody": "They will be disconnected now. They can rejoin only with a valid token.",
     "removed": "{name} was removed.",
-    "identity": "Identity"
+    "identity": "Identity",
+    "drawer": "Participant",
+    "sid": "Session ID",
+    "state": "State",
+    "region": "Region",
+    "none": "None",
+    "noTracks": "No tracks published.",
+    "resolution": "{width}×{height}",
+    "simulcast": "Simulcast",
+    "muted": "Muted",
+    "name": "Display name",
+    "permissions": "Permissions",
+    "perm": {
+      "canSubscribe": "Can subscribe",
+      "canPublish": "Can publish",
+      "canPublishData": "Can publish data"
+    },
+    "sources": "Sources they may publish",
+    "sourcesHint": "None selected means every source is allowed.",
+    "metadata": "Metadata",
+    "attributes": "Attributes",
+    "attributesHint": "A JSON object whose values are all strings.",
+    "attributesError": {
+      "invalid": "This is not valid JSON.",
+      "notStrings": "Use an object whose values are all strings."
+    },
+    "save": "Save changes",
+    "saved": "{name} was updated.",
+    "details": "Details for {name}"
   },
   "history": {
     "title": "Sessions",
@@ -330,6 +358,13 @@
     "database": {
       "ok": "Database OK",
       "down": "Database down"
+    },
+    "deprovisioning": {
+      "ok": "Deprovisioning OK",
+      "failing": "Deprovisioning failing",
+      "stale": "Deprovisioning not running",
+      "unknown": "Deprovisioning not checked yet",
+      "hint": "Users removed in Keycloak may stay in rooms. Check the service account (doc/02 §5.3)."
     },
     "migrations": {
       "up-to-date": "Migrations up to date",

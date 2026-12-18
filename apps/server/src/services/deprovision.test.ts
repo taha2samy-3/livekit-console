@@ -118,3 +118,50 @@ describe('Deprovisioner', () => {
     expect(lk.removed).toEqual([]);
   });
 });
+
+describe('Deprovisioner poll status', () => {
+  function withKeycloak(userEvents: () => Promise<never[]>) {
+    const writes: { key: string; value: { ok: boolean; error?: string } }[] = [];
+    const pool = {
+      query: async (sql: string, params: unknown[] = []) => {
+        if (sql.startsWith('SELECT')) return { rows: [] };
+        writes.push({ key: String(params[0]), value: JSON.parse(String(params[1])) });
+        return { rows: [] };
+      },
+    };
+    const d = new Deprovisioner({
+      pool: pool as never,
+      registry: new FakeRegistry(),
+      livekit: new Lk(),
+      sessions: {} as unknown as SessionStore,
+      audit: new MemoryAudit(),
+      keycloak: { getUser: async () => null, userEvents },
+      log: silentLog,
+    });
+    return { d, writes };
+  }
+
+  it('check() records a failure with the hint and never throws', async () => {
+    const { d, writes } = withKeycloak(async () => {
+      throw new Error('Keycloak admin-events failed: 401 service account rejected');
+    });
+    expect(await d.check()).toBe(false);
+    expect(writes[0]).toMatchObject({
+      key: 'deprovision.poll_status',
+      value: { ok: false },
+    });
+    expect(writes[0]?.value.error).toContain('service account rejected');
+  });
+
+  it('pollEvents() records success, and records failure before rethrowing', async () => {
+    const ok = withKeycloak(async () => []);
+    await ok.d.pollEvents();
+    expect(ok.writes.at(-1)?.value.ok).toBe(true);
+
+    const bad = withKeycloak(async () => {
+      throw new Error('boom');
+    });
+    await expect(bad.d.pollEvents()).rejects.toThrow('boom');
+    expect(bad.writes.at(-1)?.value).toMatchObject({ ok: false });
+  });
+});

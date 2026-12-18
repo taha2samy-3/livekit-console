@@ -62,6 +62,7 @@ export async function startJobs(d: JobDeps): Promise<() => Promise<void>> {
       keycloak: new KeycloakAdmin({ baseUrl: url, realm, clientId, clientSecret }),
       log: d.log,
     });
+    await dep.check();
     jobs.push(
       { name: 'deprovision-poll', cron: '* * * * *', run: () => dep.pollEvents() },
       { name: 'deprovision-reconcile', cron: '*/5 * * * *', run: () => dep.reconcile() },

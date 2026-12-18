@@ -101,11 +101,24 @@ export class PlatformService {
 
   async health(actor: Actor): Promise<PlatformHealthDto> {
     await assertPermission(this.audit, actor, null, 'platform:admin', 'platform.health');
+    const unknown = { status: 'unknown', lastCheckedAt: null } as const;
     try {
       const upToDate = await migrationsUpToDate(this.pool);
-      return { database: 'ok', migrations: upToDate ? 'up-to-date' : 'pending' };
+      const { rows } = await this.pool.query<{
+        value: { at: number; ok: boolean; error?: string };
+      }>(`SELECT value FROM system_state WHERE key = 'deprovision.poll_status'`);
+      const s = rows[0]?.value;
+      const deprovisioning: PlatformHealthDto['deprovisioning'] = !s
+        ? unknown
+        : {
+            // Polls run every minute: no result for 5 minutes means the job itself is not running.
+            status: !s.ok ? 'failing' : Date.now() - s.at > 5 * 60_000 ? 'stale' : 'ok',
+            lastCheckedAt: new Date(s.at).toISOString(),
+            ...(s.error ? { error: s.error } : {}),
+          };
+      return { database: 'ok', migrations: upToDate ? 'up-to-date' : 'pending', deprovisioning };
     } catch {
-      return { database: 'down', migrations: 'pending' };
+      return { database: 'down', migrations: 'pending', deprovisioning: unknown };
     }
   }
 }

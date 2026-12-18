@@ -22,7 +22,11 @@ export type ConnectionTestResult = {
   prometheus: 'ok' | 'unreachable' | 'not-configured';
 };
 
+export type DeprovisioningStatus = 'ok' | 'failing' | 'stale' | 'unknown';
+
 export type PlatformHealthDto = {
   database: 'ok' | 'down';
   migrations: 'up-to-date' | 'pending';
+  /** Keycloak admin-events polling (doc/02 §5): `unknown` = never ran (jobs off or not started). */
+  deprovisioning: { status: DeprovisioningStatus; lastCheckedAt: string | null; error?: string };
 };

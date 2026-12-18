@@ -171,7 +171,35 @@
     "removeTitle": "طرد {name} من الغرفة؟",
     "removeBody": "هيتفصل دلوقتي، ومش هيقدر يرجع غير بـ token صالح.",
     "removed": "{name} اتطرد.",
-    "identity": "Identity"
+    "identity": "Identity",
+    "drawer": "المشارك",
+    "sid": "معرّف الجلسة",
+    "state": "الحالة",
+    "region": "المنطقة",
+    "none": "مفيش",
+    "noTracks": "مفيش tracks منشورة.",
+    "resolution": "{width}×{height}",
+    "simulcast": "Simulcast",
+    "muted": "مكتوم",
+    "name": "الاسم المعروض",
+    "permissions": "الصلاحيات",
+    "perm": {
+      "canSubscribe": "يقدر يشترك (subscribe)",
+      "canPublish": "يقدر ينشر (publish)",
+      "canPublishData": "يقدر ينشر data"
+    },
+    "sources": "المصادر المسموح له ينشرها",
+    "sourcesHint": "لو مفيش حاجة متعلّم عليها يبقى كل المصادر مسموحة.",
+    "metadata": "الـ metadata",
+    "attributes": "الـ attributes",
+    "attributesHint": "JSON object كل قيمه نصوص.",
+    "attributesError": {
+      "invalid": "ده JSON مش صالح.",
+      "notStrings": "استخدم object كل قيمه نصوص."
+    },
+    "save": "حفظ التغييرات",
+    "saved": "{name} اتعدّل.",
+    "details": "تفاصيل {name}"
   },
   "history": {
     "title": "الجلسات",
@@ -330,6 +358,13 @@
     "database": {
       "ok": "قاعدة البيانات سليمة",
       "down": "قاعدة البيانات متوقفة"
+    },
+    "deprovisioning": {
+      "ok": "الـ deprovisioning شغّال",
+      "failing": "الـ deprovisioning بيفشل",
+      "stale": "الـ deprovisioning واقف",
+      "unknown": "الـ deprovisioning لسه متفحصش",
+      "hint": "المستخدمين اللي اتشالوا من Keycloak ممكن يفضلوا في الـ rooms. راجع الـ service account (doc/02 §5.3)."
     },
     "migrations": {
       "up-to-date": "الـ migrations محدّثة",

@@ -12,6 +12,8 @@ import { fromLiveKitRoom, resolveProjectForRoom } from './roomScope.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const CURSOR_KEY = 'deprovision.admin_events_cursor';
+const STATUS_KEY = 'deprovision.poll_status';
+export type PollStatus = { at: number; ok: boolean; error?: string };
 /** At most this many Keycloak lookups per reconcile run. */
 const MAX_LOOKUPS = 200;
 
@@ -106,8 +108,45 @@ export class Deprovisioner {
     return { removedFrom: removed, sessionsDeleted, failed };
   }
 
+  /** Remember whether the last Keycloak poll worked, so the Platform screen can show a dead deprovisioner. */
+  private async recordStatus(status: PollStatus): Promise<void> {
+    await this.d.pool.query(
+      `INSERT INTO system_state (key, value) VALUES ($1, $2)
+       ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`,
+      [STATUS_KEY, JSON.stringify(status)],
+    );
+  }
+
+  /** Startup self-check: can the service account read admin events at all? Never throws. */
+  async check(now = Date.now()): Promise<boolean> {
+    try {
+      await this.d.keycloak.userEvents(now);
+      await this.recordStatus({ at: now, ok: true });
+      return true;
+    } catch (err) {
+      this.d.log.error({ err }, 'deprovisioning cannot reach the Keycloak admin API');
+      await this.recordStatus({ at: now, ok: false, error: String(err).slice(0, 300) }).catch(
+        () => undefined,
+      );
+      return false;
+    }
+  }
+
   /** Layer 4: poll Keycloak admin events (once a minute). The first run starts from "now". */
   async pollEvents(now = Date.now()): Promise<string[]> {
+    try {
+      const subs = await this.pollOnce(now);
+      await this.recordStatus({ at: now, ok: true });
+      return subs;
+    } catch (err) {
+      await this.recordStatus({ at: now, ok: false, error: String(err).slice(0, 300) }).catch(
+        () => undefined,
+      );
+      throw err;
+    }
+  }
+
+  private async pollOnce(now: number): Promise<string[]> {
     const { pool, keycloak } = this.d;
     const { rows } = await pool.query<{ value: { time: number } }>(
       'SELECT value FROM system_state WHERE key = $1',
