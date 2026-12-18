@@ -21,5 +21,14 @@ test('6. history and timeline after the room ends', async ({ page, context }) =>
   await expect(page.getByRole('heading', { name: room })).toBeVisible();
   await expect(page.getByText('hist-bot').first()).toBeVisible();
   await expect(page.getByText(/joined/).first()).toBeVisible();
-  await expect(page.getByText('Room finished')).toBeVisible({ timeout: 30_000 });
+  // room_finished arrives by webhook after the page loaded: reload until the timeline has it.
+  await expect
+    .poll(
+      async () => {
+        await page.reload();
+        return page.getByText('Room finished').count();
+      },
+      { timeout: 60_000, intervals: [3_000] },
+    )
+    .toBeGreaterThan(0);
 });

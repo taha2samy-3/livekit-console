@@ -17,6 +17,12 @@ export type KeycloakAdminConfig = {
   clientSecret: string;
 };
 
+/** Short, secret-free hint from an error response (Keycloak returns `{"error": ...}` or a WWW-Authenticate header). */
+async function detail(res: Response): Promise<string> {
+  const text = (await res.text().catch(() => '')).slice(0, 200);
+  return `${res.headers.get('www-authenticate') ?? ''} ${text}`.trim();
+}
+
 export class KeycloakAdmin {
   private token: { value: string; expiresAt: number } | null = null;
 
@@ -59,7 +65,7 @@ export class KeycloakAdmin {
   async getUser(id: string): Promise<{ enabled: boolean } | null> {
     const res = await this.get(`/users/${encodeURIComponent(id)}`);
     if (res.status === 404) return null;
-    if (!res.ok) throw new Error(`Keycloak getUser failed: ${res.status}`);
+    if (!res.ok) throw new Error(`Keycloak getUser failed: ${res.status} ${await detail(res)}`);
     const u = (await res.json()) as { enabled?: boolean };
     return { enabled: u.enabled !== false };
   }
@@ -73,7 +79,8 @@ export class KeycloakAdmin {
     for (const t of ['USER']) p.append('resourceTypes', t);
     for (const o of ['UPDATE', 'DELETE']) p.append('operationTypes', o);
     const res = await this.get('/admin-events', p);
-    if (!res.ok) throw new Error(`Keycloak admin-events failed: ${res.status}`);
+    if (!res.ok)
+      throw new Error(`Keycloak admin-events failed: ${res.status} ${await detail(res)}`);
     return ((await res.json()) as AdminEvent[]).filter((e) => e.time > sinceMs);
   }
 }
