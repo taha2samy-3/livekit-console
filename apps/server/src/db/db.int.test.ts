@@ -23,6 +23,8 @@ import { systemActor } from '../auth/actor.js';
 import { FakeLiveKit, silentLog } from '../test/fakes.js';
 import { startTestPg, type TestPg } from '../test/pg.js';
 
+/** Events must fall inside an existing monthly partition, so use the current time. */
+const NOW_S = BigInt(Math.floor(Date.now() / 1000));
 const CONN_ID = '00000000-0000-7000-8000-0000000000c1'; // same id FakeLiveKit / fakes use
 let pg: TestPg;
 let registry: ProjectRegistry;
@@ -139,9 +141,9 @@ describe('audit_log is append-only', () => {
 describe('webhook pipeline (P1-09)', () => {
   const pipeline = () =>
     new WebhookPipeline(pg.dbs.systemPool, registry, new FakeLiveKit(), silentLog);
-  const room = new Room({ sid: 'RM_wh', name: 'support--ticket-9', creationTime: 1_700_000_000n });
+  const room = new Room({ sid: 'RM_wh', name: 'support--ticket-9', creationTime: NOW_S });
   const ev = (id: string, event: string, extra: Partial<WebhookEvent> = {}) =>
-    sdk(new WebhookEvent({ id, event, room, createdAt: 1_700_000_010n, ...extra }));
+    sdk(new WebhookEvent({ id, event, room, createdAt: NOW_S + 10n, ...extra }));
 
   it('stores, maps to the project, builds history and dedupes', async () => {
     const p = pipeline();
@@ -156,6 +158,10 @@ describe('webhook pipeline (P1-09)', () => {
     expect((await p.ingest(CONN_ID, joined, {})).status).toBe('stored');
     expect((await p.ingest(CONN_ID, joined, {})).status).toBe('duplicate');
 
+    const { rows: errs } = await pg.dbs.systemPool.query(
+      `SELECT event, error FROM webhook_events WHERE event_id IN ('EV_1', 'EV_2') AND error IS NOT NULL`,
+    );
+    expect(errs).toEqual([]);
     const { rows: rs } = await pg.dbs.systemPool.query(
       `SELECT * FROM room_sessions WHERE room_sid = 'RM_wh'`,
     );
