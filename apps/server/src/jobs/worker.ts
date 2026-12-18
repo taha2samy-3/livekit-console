@@ -9,7 +9,9 @@ import type { ProjectRegistry } from '../services/projects.js';
 import type { SessionStore } from '../auth/sessions.js';
 import { KeycloakAdmin } from '../auth/keycloakAdmin.js';
 import { Deprovisioner } from '../services/deprovision.js';
-import { reconcileRooms, runRetention } from './reconcile.js';
+import { reconcileEgress, reconcileRooms, runRetention } from './reconcile.js';
+import { runRecordingRetention } from '../services/recordings.js';
+import { S3ObjectStore } from '../storage/s3.js';
 
 export type JobDeps = {
   cfg: Config;
@@ -43,6 +45,23 @@ export async function startJobs(d: JobDeps): Promise<() => Promise<void>> {
           livekit: d.livekit,
           log: d.log,
         }),
+    },
+    {
+      name: 'reconcile-egress',
+      cron: '* * * * *',
+      run: () =>
+        reconcileEgress({
+          pool: d.db.systemPool,
+          registry: d.registry,
+          livekit: d.livekit,
+          log: d.log,
+        }),
+    },
+    {
+      name: 'recordings-retention',
+      cron: '37 3 * * *',
+      run: () =>
+        runRecordingRetention(d.db.systemPool, new S3ObjectStore(d.cfg.SECRETS_DIR), d.log),
     },
     { name: 'retention', cron: '17 3 * * *', run: () => runRetention(d.db.systemPool, d.log) },
     { name: 'purge-sessions', cron: '*/30 * * * *', run: () => d.sessions.purgeExpired() },

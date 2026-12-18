@@ -1,4 +1,4 @@
-import { ParticipantInfo, Room, TrackInfo } from '@livekit/protocol';
+import { EgressInfo, IngressInfo, ParticipantInfo, Room, TrackInfo } from '@livekit/protocol';
 import { pino } from 'pino';
 import { actorFromClaims, type Actor } from '../auth/actor.js';
 import type { OidcPort } from '../http/auth-plugin.js';
@@ -8,6 +8,7 @@ import { ProjectRegistry, type ProjectContext } from '../services/projects.js';
 import { LiveKitAdapter } from '../livekit/adapter.js';
 import type { Db } from '../db/client.js';
 import type { Role } from '@lkc/shared';
+import type { ObjectStore } from '../storage/s3.js';
 
 export const silentLog = pino({ level: 'silent' });
 
@@ -92,6 +93,107 @@ export class FakeLiveKit extends LiveKitAdapter {
       updateParticipant: async () => (log('updateParticipant'), participant),
     } as unknown as ReturnType<LiveKitAdapter['rooms']>;
   }
+
+  override egress() {
+    const log = (m: string) => this.calls.push(m);
+    const started = async () => (log('startEgress'), new EgressInfo({ egressId: 'EG_1' }));
+    return {
+      startRoomCompositeEgress: started,
+      startWebEgress: started,
+      startParticipantEgress: started,
+      startTrackCompositeEgress: started,
+      startTrackEgress: started,
+      stopEgress: async () => (log('stopEgress'), new EgressInfo({ egressId: 'EG_1' })),
+      updateLayout: async () => (log('updateLayout'), new EgressInfo()),
+      updateStream: async () => (log('updateStream'), new EgressInfo()),
+      listEgress: async () => [],
+    } as unknown as ReturnType<LiveKitAdapter['egress']>;
+  }
+
+  override ingress() {
+    const log = (m: string) => this.calls.push(m);
+    return {
+      listIngress: async () => [],
+      createIngress: async () => (
+        log('createIngress'),
+        new IngressInfo({
+          ingressId: 'IN_1',
+          streamKey: 'secret-key',
+          url: 'rtmp://lk.invalid/live',
+        })
+      ),
+      deleteIngress: async () => (log('deleteIngress'), new IngressInfo()),
+    } as unknown as ReturnType<LiveKitAdapter['ingress']>;
+  }
+
+  override async participantToken() {
+    this.calls.push('participantToken');
+    return 'jwt';
+  }
+}
+
+/** S3 stand-in: no network, fixed URL. */
+export const fakeStore: ObjectStore = {
+  test: async () => undefined,
+  presignGet: async () => 'https://s3.invalid/object?sig=x',
+  delete: async () => undefined,
+  credentials: () => ({ accessKeyId: 'a', secretAccessKey: 'b' }),
+};
+
+/**
+ * A Db for the Phase 2 route tests: every statement after `set_config` returns one row that has
+ * the columns of every media table (storage target, egress job, preset, recording, ingress,
+ * webhook event). Like fakeSessionDb it is not a SQL engine.
+ */
+export function fakeMediaDb(): never {
+  const at = new Date('2026-01-01T12:00:00Z');
+  const row = {
+    id: FAKE_SESSION_ID,
+    name: 'x',
+    bucket: 'bkt',
+    region: '',
+    endpoint: null,
+    force_path_style: true,
+    path_prefix: '',
+    credentials_ref: 'DEV_S3',
+    created_at: at,
+    egress_id: 'EG_1',
+    room_name: null,
+    type: 'rtmp',
+    status: 'EGRESS_ACTIVE',
+    request: {},
+    started_by_sub: 'u1',
+    started_at: at,
+    ended_at: null,
+    error: null,
+    options: {},
+    storage_target_id: FAKE_SESSION_ID,
+    object_key: 'r1/a.mp4',
+    content_type: 'video/mp4',
+    duration_ms: 1000,
+    size_bytes: 10,
+    expires_at: null,
+    legal_hold: false,
+    ingress_id: 'IN_1',
+    created_by_sub: 'u1',
+    event_id: 'EV_1',
+    event: 'room_started',
+    received_at: at,
+    processed_at: at,
+    payload: {},
+    last: at,
+    n: '0',
+    errors: '0',
+    v: null,
+  };
+  return {
+    transaction: async (fn: (tx: unknown) => Promise<unknown>) => {
+      let n = 0;
+      return fn({
+        execute: async () => (n++ === 0 ? { rows: [], rowCount: 0 } : { rows: [row], rowCount: 1 }),
+      });
+    },
+  } as never;
 }
 
 /** Bearer `test:<role>:<project,project>` → actor. Anything else is rejected. */

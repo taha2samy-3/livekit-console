@@ -20,6 +20,13 @@ import { PlatformService } from './services/platform.js';
 import { OverviewService } from './services/overview.js';
 import { WhereIsService } from './services/whereIs.js';
 import { SessionService } from './services/sessions.js';
+import { StorageService } from './services/storage.js';
+import { EgressService } from './services/egress.js';
+import { RecordingService } from './services/recordings.js';
+import { IngressService } from './services/ingress.js';
+import { TokenService } from './services/tokens.js';
+import { WebhookViewerService } from './services/webhookViewer.js';
+import { S3ObjectStore } from './storage/s3.js';
 import { startTelemetry } from './telemetry/index.js';
 import { startJobs } from './jobs/worker.js';
 
@@ -75,6 +82,9 @@ async function main() {
     await bus.start();
     shutdown.unshift(() => bus.stop());
     const roomService = new RoomService({ livekit, audit });
+    const webhooks = new WebhookPipeline(db.systemPool, registry, livekit, log);
+    const store = new S3ObjectStore(cfg.SECRETS_DIR);
+    const storage = new StorageService(db.app, store, audit);
     const app = await buildApp({
       log,
       db,
@@ -91,7 +101,15 @@ async function main() {
       events: {
         bus,
         events: new EventsService(db.app, audit),
-        webhooks: new WebhookPipeline(db.systemPool, registry, livekit, log),
+        webhooks,
+      },
+      media: {
+        storage,
+        egress: new EgressService({ db: db.app, livekit, storage, store, audit }),
+        recordings: new RecordingService(db.app, storage, store, audit),
+        ingress: new IngressService(db.app, livekit, audit),
+        tokens: new TokenService(db.app, livekit, audit),
+        webhooks: new WebhookViewerService(db.app, webhooks, audit),
       },
     });
     await app.listen({ host: cfg.HOST, port: cfg.PORT });

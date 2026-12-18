@@ -12,6 +12,7 @@ import { authPlugin, type OidcPort } from './auth-plugin.js';
 import { apiRoutes } from './routes/api.js';
 import { authRoutes, type AuthRouteDeps } from './routes/auth.js';
 import { eventRoutes, type EventRouteDeps } from './routes/events.js';
+import { mediaRoutes, type MediaDeps } from './routes/media.js';
 import type { SessionStore } from '../auth/sessions.js';
 import type { ProjectRegistry } from '../services/projects.js';
 import type { RoomService } from '../services/rooms.js';
@@ -36,6 +37,8 @@ export type AppDeps = {
   /** Browser login routes; omitted in tests that use Bearer tokens only. */
   auth?: AuthRouteDeps;
   events?: Omit<EventRouteDeps, 'registry'>;
+  /** Phase 2 media routes (egress, recordings, ingress, tokens, webhooks viewer). */
+  media?: MediaDeps;
   rateLimitPerMinute?: number;
 };
 
@@ -140,5 +143,6 @@ export async function buildApp(d: AppDeps): Promise<FastifyInstance> {
     platform: d.platform,
   });
   if (d.events) await eventRoutes(app, { ...d.events, registry: d.registry });
+  if (d.media) await mediaRoutes(app, { ...d.media, registry: d.registry });
   return app;
 }

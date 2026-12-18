@@ -5,7 +5,9 @@ import {
   createRoute,
   createRouter,
 } from '@tanstack/react-router';
+import { lazy, Suspense } from 'react';
 import { z } from 'zod';
+import { Skeleton } from './components/ui/states';
 import { useMe } from './lib/session';
 import { AppShell } from './features/shell/AppShell';
 import { NoProjects, NotFound } from './features/shell/SystemPages';
@@ -17,6 +19,12 @@ import { OverviewPage } from './features/overview/OverviewPage';
 import { WhereIsPage } from './features/whereis/WhereIsPage';
 import { AuditPage } from './features/audit/AuditPage';
 import { SessionPage } from './features/history/SessionPage';
+import { EgressPage } from './features/media/EgressPage';
+import { RecordingsPage } from './features/media/RecordingsPage';
+import { IngressPage } from './features/media/IngressPage';
+import { StoragePage } from './features/media/StoragePage';
+import { TokensPage } from './features/media/TokensPage';
+import { WebhooksPage } from './features/media/WebhooksPage';
 
 const rootRoute = createRootRoute({ component: Outlet, notFoundComponent: NotFound });
 
@@ -137,6 +145,75 @@ const auditRoute = createRoute({
   },
 });
 
+const egressRoute = createRoute({
+  getParentRoute: () => projectRoute,
+  path: '/egress',
+  validateSearch: z.object({ tab: z.enum(['active', 'ended']).catch('active').default('active') }),
+  component: function Egress() {
+    const { project } = projectRoute.useParams();
+    return <EgressPage project={project} tab={egressRoute.useSearch().tab} />;
+  },
+});
+const recordingsRoute = createRoute({
+  getParentRoute: () => projectRoute,
+  path: '/recordings',
+  validateSearch: z.object({ room: z.string().catch('').default('') }),
+  component: function Recordings() {
+    const { project } = projectRoute.useParams();
+    const { room } = recordingsRoute.useSearch();
+    return <RecordingsPage key={room} project={project} room={room} />;
+  },
+});
+const ingressRoute = createRoute({
+  getParentRoute: () => projectRoute,
+  path: '/ingress',
+  component: function Ingress() {
+    const { project } = projectRoute.useParams();
+    return <IngressPage project={project} />;
+  },
+});
+const storageRoute = createRoute({
+  getParentRoute: () => projectRoute,
+  path: '/storage',
+  component: function Storage() {
+    const { project } = projectRoute.useParams();
+    return <StoragePage project={project} />;
+  },
+});
+const tokensRoute = createRoute({
+  getParentRoute: () => projectRoute,
+  path: '/tokens',
+  component: function Tokens() {
+    const { project } = projectRoute.useParams();
+    return <TokensPage project={project} />;
+  },
+});
+/** livekit-client is large: load it only when the Playground opens. */
+const PlaygroundPage = lazy(() =>
+  import('./features/media/PlaygroundPage').then((m) => ({ default: m.PlaygroundPage })),
+);
+const playgroundRoute = createRoute({
+  getParentRoute: () => projectRoute,
+  path: '/playground',
+  validateSearch: z.object({ room: z.string().catch('').default('') }),
+  component: function Playground() {
+    const { project } = projectRoute.useParams();
+    return (
+      <Suspense fallback={<Skeleton />}>
+        <PlaygroundPage project={project} room={playgroundRoute.useSearch().room} />
+      </Suspense>
+    );
+  },
+});
+const webhooksRoute = createRoute({
+  getParentRoute: () => projectRoute,
+  path: '/webhooks',
+  component: function Webhooks() {
+    const { project } = projectRoute.useParams();
+    return <WebhooksPage project={project} />;
+  },
+});
+
 const platformRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/platform',
@@ -155,6 +232,13 @@ const routeTree = rootRoute.addChildren([
     sessionRoute,
     whereIsRoute,
     auditRoute,
+    egressRoute,
+    recordingsRoute,
+    ingressRoute,
+    storageRoute,
+    tokensRoute,
+    playgroundRoute,
+    webhooksRoute,
   ]),
 ]);
 

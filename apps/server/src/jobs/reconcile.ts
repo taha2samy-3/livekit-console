@@ -1,8 +1,10 @@
+import { EgressStatus, type EgressInfo } from '@livekit/protocol';
 import type pg from 'pg';
 import type { Logger } from 'pino';
 import type { LiveKitAdapter } from '../livekit/adapter.js';
 import type { ProjectRegistry } from '../services/projects.js';
 import { resolveProjectForRoom } from '../services/roomScope.js';
+import { epochToDate, insertRecordings } from '../events/webhooks.js';
 
 /**
  * reconcile-rooms (doc/01 §2.3): webhooks are not guaranteed, so every minute compare the open
@@ -90,4 +92,70 @@ export async function runRetention(pool: pg.Pool, log: Logger) {
   await pool.query(`DELETE FROM room_sessions WHERE started_at < ${month(13)}`);
   log.info({ dropped }, 'retention');
   return dropped;
+}
+
+/** Statuses after which an egress does nothing more. */
+const FINAL_EGRESS = new Set([
+  EgressStatus.EGRESS_COMPLETE,
+  EgressStatus.EGRESS_FAILED,
+  EgressStatus.EGRESS_ABORTED,
+  EgressStatus.EGRESS_LIMIT_REACHED,
+]);
+
+/**
+ * reconcile-egress (doc/20 M1): an egress whose `egress_ended` webhook was missed stays "active"
+ * forever. Every minute, ask LiveKit about each open job older than 2 minutes and copy the final
+ * state (and its recordings). Unknown to LiveKit = lost; an unreachable connection is skipped.
+ */
+export async function reconcileEgress(deps: {
+  pool: pg.Pool;
+  registry: ProjectRegistry;
+  livekit: LiveKitAdapter;
+  log: Logger;
+}): Promise<{ closed: number }> {
+  const { pool, registry, livekit, log } = deps;
+  const projects = await registry.all();
+  const byId = new Map(projects.map((p) => [p.id, p]));
+  const { rows } = await pool.query<{ egress_id: string; project_id: string }>(
+    `SELECT egress_id, project_id FROM egress_jobs
+     WHERE ended_at IS NULL AND updated_at < now() - interval '2 minutes' ORDER BY updated_at LIMIT 200`,
+  );
+  let closed = 0;
+  const unreachable = new Set<string>();
+  for (const job of rows) {
+    const p = byId.get(job.project_id);
+    if (!p || unreachable.has(p.connection.id)) continue;
+    let info: EgressInfo | undefined;
+    try {
+      [info] = await livekit.call(() =>
+        livekit.egress(p.connection).listEgress({ egressId: job.egress_id }),
+      );
+    } catch (err) {
+      log.warn({ err, connection: p.connection.name }, 'reconcile-egress: LiveKit unreachable');
+      unreachable.add(p.connection.id);
+      continue;
+    }
+    if (info && !FINAL_EGRESS.has(info.status)) {
+      await pool.query(
+        `UPDATE egress_jobs SET status = $2, updated_at = now() WHERE egress_id = $1`,
+        [job.egress_id, EgressStatus[info.status]],
+      );
+      continue;
+    }
+    const ended = (info && epochToDate(info.endedAt)) ?? new Date();
+    await pool.query(
+      `UPDATE egress_jobs SET status = $2, ended_at = $3, error = coalesce($4, error), updated_at = now()
+       WHERE egress_id = $1 AND ended_at IS NULL`,
+      [
+        job.egress_id,
+        info ? EgressStatus[info.status] : 'EGRESS_LOST',
+        ended,
+        info?.error || (info ? null : 'Unknown to LiveKit (reconciled)'),
+      ],
+    );
+    if (info?.status === EgressStatus.EGRESS_COMPLETE) await insertRecordings(pool, info, ended);
+    closed++;
+  }
+  if (closed) log.info({ closed }, 'reconcile-egress');
+  return { closed };
 }

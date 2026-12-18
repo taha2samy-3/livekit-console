@@ -1,4 +1,9 @@
-import { DisconnectReason, EgressStatus, ParticipantInfo_Kind } from '@livekit/protocol';
+import {
+  DisconnectReason,
+  EgressStatus,
+  ParticipantInfo_Kind,
+  type EgressInfo,
+} from '@livekit/protocol';
 import type { WebhookEvent } from 'livekit-server-sdk';
 import type pg from 'pg';
 import type { Logger } from 'pino';
@@ -7,6 +12,9 @@ import { participantKind, trackDto } from '../livekit/dto.js';
 import type { ProjectContext, ProjectRegistry } from '../services/projects.js';
 import { fromLiveKitRoom, resolveProjectForRoom } from '../services/roomScope.js';
 import { EventBus, type LiveEvent } from './bus.js';
+
+/** doc/08 §5 default when the project has no `retention.recordingsDays`. */
+export const DEFAULT_RECORDING_DAYS = 90;
 
 export type WebhookResult =
   | { status: 'stored'; eventId: string; projectId: string | null }
@@ -334,6 +342,10 @@ export class WebhookPipeline {
             at,
           ],
         );
+        // A finished Console recording becomes a library entry (P2-03). Egress started elsewhere
+        // has no storage target on record, so it is not added.
+        if (e.event === 'egress_ended' && info.status === EgressStatus.EGRESS_COMPLETE)
+          await insertRecordings(c, info, at);
         if (e.event === 'egress_started' && info.roomName) {
           await c.query(
             `UPDATE room_sessions SET has_recording = true WHERE connection_id = $1 AND room_name = $2 AND ended_at IS NULL`,
@@ -376,3 +388,37 @@ export function epochToDate(v: bigint | undefined): Date | null {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const isUuid = (s: string) => UUID.test(s);
+
+/**
+ * A finished Console recording becomes a library entry (P2-03). Egress started elsewhere has no
+ * storage target on record, so it is not added. Used by the webhook and by reconcile-egress.
+ */
+export async function insertRecordings(
+  c: Pick<pg.Pool, 'query'>,
+  info: EgressInfo,
+  at: Date,
+): Promise<void> {
+  for (const f of info.fileResults) {
+    if (!f.filename) continue;
+    await c.query(
+      `INSERT INTO recordings (project_id, egress_id, storage_target_id, object_key, content_type,
+                               duration_ms, size_bytes, expires_at)
+       SELECT j.project_id, j.egress_id, (j.request->>'storageTargetId')::uuid, $2, 'video/mp4',
+              $3, $4,
+              $5::timestamptz + make_interval(days => coalesce(
+                (SELECT (s.settings->'retention'->>'recordingsDays')::int FROM project_settings s
+                 WHERE s.project_id = j.project_id), $6))
+       FROM egress_jobs j
+       WHERE j.egress_id = $1 AND j.request ? 'storageTargetId'
+       ON CONFLICT (storage_target_id, object_key) DO NOTHING`,
+      [
+        info.egressId,
+        f.filename,
+        Number(f.duration ?? 0n) > 0 ? Math.round(Number(f.duration) / 1e6) : null,
+        Number(f.size ?? 0n) > 0 ? Number(f.size) : null,
+        at,
+        DEFAULT_RECORDING_DAYS,
+      ],
+    );
+  }
+}

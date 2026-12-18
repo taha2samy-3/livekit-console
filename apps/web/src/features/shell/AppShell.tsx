@@ -14,6 +14,13 @@ import {
   LayoutGrid,
   LogOut,
   Menu,
+  CircleDot,
+  Film,
+  Radio,
+  HardDrive,
+  KeyRound,
+  FlaskConical,
+  Webhook,
   PanelLeftClose,
   PanelLeftOpen,
   ScrollText,
@@ -38,7 +45,14 @@ type NavItem = {
     | '/p/$project/rooms'
     | '/p/$project/sessions'
     | '/p/$project/whereis'
-    | '/p/$project/audit';
+    | '/p/$project/audit'
+    | '/p/$project/egress'
+    | '/p/$project/recordings'
+    | '/p/$project/ingress'
+    | '/p/$project/storage'
+    | '/p/$project/tokens'
+    | '/p/$project/playground'
+    | '/p/$project/webhooks';
   labelKey: string;
   icon: LucideIcon;
   permission: Permission;
@@ -81,8 +95,60 @@ const NAV: Array<{ groupKey: string; items: NavItem[] }> = [
     ],
   },
   {
+    groupKey: 'nav.media',
+    items: [
+      {
+        to: '/p/$project/egress',
+        labelKey: 'nav.egress',
+        icon: CircleDot,
+        permission: 'egress:read',
+      },
+      {
+        to: '/p/$project/recordings',
+        labelKey: 'nav.recordings',
+        icon: Film,
+        permission: 'recordings:read',
+      },
+      {
+        to: '/p/$project/ingress',
+        labelKey: 'nav.ingress',
+        icon: Radio,
+        permission: 'ingress:read',
+      },
+    ],
+  },
+  {
+    groupKey: 'nav.developer',
+    items: [
+      {
+        to: '/p/$project/tokens',
+        labelKey: 'nav.tokens',
+        icon: KeyRound,
+        permission: 'tokens:create',
+      },
+      {
+        to: '/p/$project/playground',
+        labelKey: 'nav.playground',
+        icon: FlaskConical,
+        permission: 'tokens:create',
+      },
+      {
+        to: '/p/$project/webhooks',
+        labelKey: 'nav.webhooks',
+        icon: Webhook,
+        permission: 'webhooks:read',
+      },
+    ],
+  },
+  {
     groupKey: 'nav.admin',
     items: [
+      {
+        to: '/p/$project/storage',
+        labelKey: 'nav.storage',
+        icon: HardDrive,
+        permission: 'project:settings',
+      },
       {
         to: '/p/$project/audit',
         labelKey: 'nav.audit',
