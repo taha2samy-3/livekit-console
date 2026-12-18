@@ -4,6 +4,8 @@
 > الـ PR مش بيتعمله merge غير لما الـ CI كله يبقى أخضر (check، و integration، و deploy، و E2E). والـ docs بس ممكن تدخل من غير انتظار.
 > أي قرار بيتاخد أثناء التنفيذ بيتسجّل في [CHANGELOG.md](CHANGELOG.md) كـ IMP-xxx. والقواعد R1–R13 في [18](18-ai-implementation-guide.md) سارية زي Phase 1.
 
+> **الحالة (2026-12-18):** M0 ✅ (#18)، و M1+M2 ✅ (#19). ‏M3 لـ M6 مع بعض في PR B، والناقص من PR A معاهم. التفاصيل في [21-phase2-gaps.md](21-phase2-gaps.md)، والقرارات IMP-036 لـ IMP-057 في [CHANGELOG.md](CHANGELOG.md).
+
 ## الهدف ومعايير القبول
 
 **الهدف:** كل قدرات LiveKit الـ OSS (egress، و ingress، و SIP، و agents) متاحة من الـ Console، والبيانات بتطلع كـ OTel، وفيه متابعة كاملة بالـ wide events.

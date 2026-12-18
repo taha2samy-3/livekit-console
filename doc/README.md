@@ -28,6 +28,9 @@ Console بواجهة رسومية **بيتحكم** في LiveKit self-hosted عل
 | 16 | [roadmap](16-roadmap.md) | **الخطة على 3 Phases** بالمهام ومعايير القبول |
 | 17 | [decisions](17-decisions.md) | كل القرارات (ADRs) وأسبابها |
 | 18 | [ai-implementation-guide](18-ai-implementation-guide.md) | قواعد للـ AI model اللي هينفّذ |
+| 19 | [phase1-gaps](19-phase1-gaps.md) | الناقص من Phase 1 وحالته |
+| 20 | [phase2-plan](20-phase2-plan.md) | **خطة تنفيذ Phase 2** (M0 لـ M6) وحالتها |
+| 21 | [phase2-gaps](21-phase2-gaps.md) | الناقص بعد PR A، ومحتوى PR B، والثغرات المقبولة |
 | — | [CHANGELOG](CHANGELOG.md) | **قرارات التنفيذ** والفروق عن الوثائق (مرجع) |
 
 ## ملخص في 7 نقط

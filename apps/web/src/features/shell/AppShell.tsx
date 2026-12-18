@@ -25,6 +25,10 @@ import {
   PanelLeftOpen,
   ScrollText,
   UserSearch,
+  Phone,
+  Bot,
+  ListTree,
+  Settings,
   type LucideIcon,
 } from 'lucide-react';
 import type { Permission } from '@lkc/shared';
@@ -38,6 +42,7 @@ import { useRooms } from '../rooms/api';
 import { Button } from '../../components/ui/Button';
 import { ConfirmDialog } from '../../components/ui/Dialog';
 import { StatusBadge } from '../../components/ui/StatusBadge';
+import { CommandPalette } from './CommandPalette';
 
 type NavItem = {
   to:
@@ -52,7 +57,11 @@ type NavItem = {
     | '/p/$project/storage'
     | '/p/$project/tokens'
     | '/p/$project/playground'
-    | '/p/$project/webhooks';
+    | '/p/$project/webhooks'
+    | '/p/$project/telephony'
+    | '/p/$project/agents'
+    | '/p/$project/events'
+    | '/p/$project/settings';
   labelKey: string;
   icon: LucideIcon;
   permission: Permission;
@@ -92,6 +101,12 @@ const NAV: Array<{ groupKey: string; items: NavItem[] }> = [
         icon: History,
         permission: 'rooms:read',
       },
+      {
+        to: '/p/$project/events',
+        labelKey: 'nav.events',
+        icon: ListTree,
+        permission: 'events:read',
+      },
     ],
   },
   {
@@ -114,6 +129,23 @@ const NAV: Array<{ groupKey: string; items: NavItem[] }> = [
         labelKey: 'nav.ingress',
         icon: Radio,
         permission: 'ingress:read',
+      },
+    ],
+  },
+  {
+    groupKey: 'nav.telephony',
+    items: [
+      {
+        to: '/p/$project/telephony',
+        labelKey: 'nav.sip',
+        icon: Phone,
+        permission: 'sip:read',
+      },
+      {
+        to: '/p/$project/agents',
+        labelKey: 'nav.agents',
+        icon: Bot,
+        permission: 'agents:read',
       },
     ],
   },
@@ -154,6 +186,12 @@ const NAV: Array<{ groupKey: string; items: NavItem[] }> = [
         labelKey: 'nav.audit',
         icon: ScrollText,
         permission: 'audit:read',
+      },
+      {
+        to: '/p/$project/settings',
+        labelKey: 'nav.settings',
+        icon: Settings,
+        permission: 'project:settings',
       },
     ],
   },
@@ -439,6 +477,22 @@ function SessionExpiryWarning() {
   );
 }
 
+/** The palette's "go to" entries are the sidebar entries (same permissions). */
+function PaletteForProject({ project }: { project: string }) {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const pages = NAV.flatMap((g) =>
+    g.items.map((i) => ({
+      id: `page:${i.to}`,
+      label: t(i.labelKey),
+      group: t(g.groupKey),
+      permission: i.permission,
+      run: () => void navigate({ to: i.to, params: { project } }),
+    })),
+  );
+  return <CommandPalette project={project} pages={pages} />;
+}
+
 export function AppShell({ project, children }: { project: string; children: ReactNode }) {
   const { t } = useTranslation();
   const summary = useProjectSummary(project);
@@ -474,6 +528,7 @@ export function AppShell({ project, children }: { project: string; children: Rea
         <ProjectSwitcher project={project} />
         <ConnectionBadge project={project} />
         <div className="ms-auto flex items-center gap-1">
+          <PaletteForProject project={project} />
           <PreferencesMenus />
           <UserMenu />
         </div>

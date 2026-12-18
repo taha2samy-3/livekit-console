@@ -122,9 +122,12 @@ export function RecordingsPage({ project, room }: { project: string; room: strin
               r.legalHold ? (
                 <StatusBadge status="info">{t('recordings.onHold')}</StatusBadge>
               ) : r.expiresAt ? (
-                <time dateTime={r.expiresAt} className="text-muted">
-                  {formatDateTime(r.expiresAt, i18n.language)}
-                </time>
+                <span key="e" className="flex flex-col gap-1">
+                  <ExpiresBadge at={r.expiresAt} />
+                  <time dateTime={r.expiresAt} className="text-[12px] text-muted">
+                    {formatDateTime(r.expiresAt, i18n.language)}
+                  </time>
+                </span>
               ) : (
                 t('time.never')
               ),
@@ -230,5 +233,16 @@ export function RecordingsPage({ project, room }: { project: string; room: strin
         <p>{t('recordings.deleteBody')}</p>
       </ConfirmDialog>
     </div>
+  );
+}
+
+/** "Expires in N days" (doc/06 §2.7): a warning within a week, so nobody is surprised. */
+function ExpiresBadge({ at }: { at: string }) {
+  const { t } = useTranslation();
+  const days = Math.max(0, Math.ceil((new Date(at).getTime() - Date.now()) / 86_400_000));
+  return (
+    <StatusBadge status={days <= 7 ? 'warn' : 'info'}>
+      {t('recordings.expiresIn', { days })}
+    </StatusBadge>
   );
 }

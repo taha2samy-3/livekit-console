@@ -8,6 +8,18 @@ import { formatDateTime } from '../../lib/format';
 import { useCan, useMe } from '../../lib/session';
 import { useCreateToken } from './api';
 import { Field, PageHeader, SecretOnce, input } from './ui';
+import { Link } from '@tanstack/react-router';
+
+/** The token's claims, for checking grants (the signature is not verified here). */
+export function decodeJwt(token: string): unknown {
+  try {
+    const part = token.split('.')[1] ?? '';
+    const json = atob(part.replace(/-/g, '+').replace(/_/g, '/'));
+    return JSON.parse(new TextDecoder().decode(Uint8Array.from(json, (c) => c.charCodeAt(0))));
+  } catch {
+    return null;
+  }
+}
 
 const GRANTS = ['canPublish', 'canSubscribe', 'canPublishData', 'hidden'] as const;
 
@@ -142,6 +154,20 @@ export function TokensPage({ project }: { project: string }) {
           <p className="text-muted">
             {t('tokens.expires', { at: formatDateTime(result.expiresAt, i18n.language) })}
           </p>
+          <details className="rounded border border-border p-3">
+            <summary className="cursor-pointer font-medium">{t('tokens.decoded')}</summary>
+            <pre dir="ltr" className="mt-2 overflow-auto text-[12px]">
+              {JSON.stringify(decodeJwt(result.token), null, 2)}
+            </pre>
+          </details>
+          <Link
+            to="/p/$project/playground"
+            params={{ project }}
+            search={{ room: room.trim() }}
+            className="self-start text-accent underline"
+          >
+            {t('tokens.openPlayground')}
+          </Link>
         </section>
       ) : null}
     </div>

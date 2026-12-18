@@ -1,0 +1,13 @@
+# CI only: receive OTLP/HTTP from the Console's exporter and write everything to a file that the
+# job checks (doc/20 M5 criterion).
+receivers:
+  otlp:
+    protocols:
+      http: { endpoint: 0.0.0.0:4318 }
+exporters:
+  file: { path: /out/otel.json }
+service:
+  pipelines:
+    traces: { receivers: [otlp], exporters: [file] }
+    logs: { receivers: [otlp], exporters: [file] }
+    metrics: { receivers: [otlp], exporters: [file] }

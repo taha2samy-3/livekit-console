@@ -13,6 +13,8 @@ let csrfToken = '';
 export const setCsrfToken = (t: string) => {
   csrfToken = t;
 };
+/** For requests that cannot go through api() (streamed responses). */
+export const getCsrfToken = () => csrfToken;
 
 /** Called on 401 so the app can show "session expired" (doc/06 §2.14). */
 let onUnauthenticated: () => void = () => {};

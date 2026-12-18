@@ -16,6 +16,10 @@ RUN pnpm --filter @lkc/shared build && pnpm --filter @lkc/server build \
 
 FROM node:24.22.0-alpine
 ENV NODE_ENV=production
+# Set by the release workflow; reported as service.version in self-telemetry.
+ARG VERSION=0.0.0-dev
+ENV npm_package_version=$VERSION
+LABEL org.opencontainers.image.version=$VERSION
 WORKDIR /app
 COPY --from=build --chown=node:node /out /app
 # Non-root, no shell needed at runtime, read-only root filesystem friendly (nothing writes to /app).

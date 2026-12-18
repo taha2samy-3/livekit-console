@@ -25,6 +25,10 @@ import { IngressPage } from './features/media/IngressPage';
 import { StoragePage } from './features/media/StoragePage';
 import { TokensPage } from './features/media/TokensPage';
 import { WebhooksPage } from './features/media/WebhooksPage';
+import { TelephonyPage } from './features/ops/TelephonyPage';
+import { AgentsPage } from './features/ops/AgentsPage';
+import { EventLogPage } from './features/ops/EventLogPage';
+import { SettingsPage } from './features/ops/SettingsPage';
 
 const rootRoute = createRootRoute({ component: Outlet, notFoundComponent: NotFound });
 
@@ -214,6 +218,39 @@ const webhooksRoute = createRoute({
   },
 });
 
+const telephonyRoute = createRoute({
+  getParentRoute: () => projectRoute,
+  path: '/telephony',
+  component: function Telephony() {
+    const { project } = projectRoute.useParams();
+    return <TelephonyPage project={project} />;
+  },
+});
+const agentsRoute = createRoute({
+  getParentRoute: () => projectRoute,
+  path: '/agents',
+  component: function Agents() {
+    const { project } = projectRoute.useParams();
+    return <AgentsPage project={project} />;
+  },
+});
+const eventsRoute = createRoute({
+  getParentRoute: () => projectRoute,
+  path: '/events',
+  component: function Events() {
+    const { project } = projectRoute.useParams();
+    return <EventLogPage project={project} />;
+  },
+});
+const settingsRoute = createRoute({
+  getParentRoute: () => projectRoute,
+  path: '/settings',
+  component: function Settings() {
+    const { project } = projectRoute.useParams();
+    return <SettingsPage project={project} />;
+  },
+});
+
 const platformRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/platform',
@@ -239,6 +276,10 @@ const routeTree = rootRoute.addChildren([
     tokensRoute,
     playgroundRoute,
     webhooksRoute,
+    telephonyRoute,
+    agentsRoute,
+    eventsRoute,
+    settingsRoute,
   ]),
 ]);
 

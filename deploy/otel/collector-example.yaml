@@ -1,0 +1,52 @@
+# Example OpenTelemetry Collector for LiveKit Console (doc/12 §3.6, §3.7).
+#
+#  - The Console exports LiveKit data (room traces, webhook / wide-event logs, metrics) over
+#    OTLP/HTTP to :4318. Point Platform → Telemetry → Endpoint at this Collector.
+#  - LiveKit's own server metrics are scraped from :6789 (Prometheus) without the Console.
+#  - Each record carries the resource attribute `livekit.project`, so one Collector can route
+#    projects to different backends (the routing connector below). Replace the exporters with
+#    your backend (SigNoz, Grafana, Datadog, …): the Console does not care which one.
+receivers:
+  otlp:
+    protocols:
+      http: { endpoint: 0.0.0.0:4318 }
+  prometheus:
+    config:
+      scrape_configs:
+        - job_name: livekit
+          scrape_interval: 30s
+          static_configs:
+            - targets: ['livekit.livekit.svc:6789']
+
+processors:
+  batch: {}
+  memory_limiter: { check_interval: 1s, limit_percentage: 80, spike_limit_percentage: 20 }
+
+connectors:
+  routing:
+    default_pipelines: [traces/default, logs/default]
+    table:
+      - context: resource
+        condition: attributes["livekit.project"] == "support"
+        pipelines: [traces/support, logs/support]
+
+exporters:
+  otlphttp/default:
+    endpoint: https://otel.example.com
+    headers: { Authorization: '${env:OTEL_BACKEND_TOKEN}' }
+  otlphttp/support:
+    endpoint: https://support-otel.example.com
+  debug: { verbosity: basic }
+
+service:
+  pipelines:
+    traces: { receivers: [otlp], processors: [memory_limiter], exporters: [routing] }
+    logs: { receivers: [otlp], processors: [memory_limiter], exporters: [routing] }
+    traces/default: { receivers: [routing], processors: [batch], exporters: [otlphttp/default] }
+    logs/default: { receivers: [routing], processors: [batch], exporters: [otlphttp/default] }
+    traces/support: { receivers: [routing], processors: [batch], exporters: [otlphttp/support] }
+    logs/support: { receivers: [routing], processors: [batch], exporters: [otlphttp/support] }
+    metrics:
+      receivers: [otlp, prometheus]
+      processors: [memory_limiter, batch]
+      exporters: [otlphttp/default]

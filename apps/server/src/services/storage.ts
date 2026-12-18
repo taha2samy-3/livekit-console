@@ -123,6 +123,51 @@ export class StorageService {
     );
   }
 
+  /** Whole-object update. Recordings keep pointing at the same target id. */
+  async update(
+    actor: Actor,
+    p: ProjectContext,
+    id: string,
+    raw: StorageTargetInput,
+  ): Promise<StorageTargetDto> {
+    await assertPermission(this.audit, actor, p.id, 'project:settings', 'storage.update', {
+      type: 'storage',
+      id,
+    });
+    const input = storageTargetInputSchema.parse(raw);
+    return audited(
+      this.audit,
+      {
+        actor,
+        projectId: p.id,
+        action: 'storage.update',
+        target: { type: 'storage', id },
+        details: { ...input },
+      },
+      async () => {
+        try {
+          const res = await scoped(this.db, this.scope(actor, p), (tx) =>
+            tx.execute<Row>(sql`
+              UPDATE storage_targets SET name = ${input.name}, bucket = ${input.bucket}, region = ${input.region},
+                endpoint = ${input.endpoint ?? null}, force_path_style = ${input.forcePathStyle},
+                path_prefix = ${input.pathPrefix}, credentials_ref = ${input.credentialsRef}
+              WHERE project_id = ${p.id} AND id = ${id}::uuid RETURNING *`),
+          );
+          if (!res.rows[0]) throw notFound('Storage target');
+          return dto(res.rows[0]);
+        } catch (err) {
+          if (isDuplicate(err))
+            throw new ServiceError(
+              'conflict',
+              'Conflict',
+              'A storage target with this name exists',
+            );
+          throw err;
+        }
+      },
+    );
+  }
+
   async remove(actor: Actor, p: ProjectContext, id: string): Promise<void> {
     await assertPermission(this.audit, actor, p.id, 'project:settings', 'storage.delete', {
       type: 'storage',

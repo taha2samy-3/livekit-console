@@ -20,6 +20,8 @@ import type { IngressService } from '../../services/ingress.js';
 import type { TokenService } from '../../services/tokens.js';
 import type { WebhookViewerService } from '../../services/webhookViewer.js';
 import { requireActor } from '../auth-plugin.js';
+import type { Db } from '../../db/client.js';
+import { withIdempotency } from '../../services/idempotency.js';
 
 export type MediaDeps = {
   storage: StorageService;
@@ -28,6 +30,8 @@ export type MediaDeps = {
   ingress: IngressService;
   tokens: TokenService;
   webhooks: WebhookViewerService;
+  /** For the Idempotency-Key store (IMP-056). */
+  db: Db;
 };
 
 const projectParams = z.object({ project: projectSlugSchema });
@@ -73,6 +77,14 @@ export async function mediaRoutes(
       return reply.status(204).send();
     },
   );
+  app.put(
+    `${base}/storage-targets/:id`,
+    { config: { permission: 'project:settings' } },
+    async (req) => {
+      const { actor, project, params } = await ctx(req, uuidParams);
+      return d.storage.update(actor, project, params.id, storageTargetInputSchema.parse(req.body));
+    },
+  );
   app.post(
     `${base}/storage-targets/:id/test`,
     { config: { permission: 'project:settings' } },
@@ -89,7 +101,16 @@ export async function mediaRoutes(
   });
   app.post(`${base}/egress`, { config: { permission: 'egress:write' } }, async (req, reply) => {
     const { actor, project } = await ctx(req, projectParams);
-    const e = await d.egress.start(actor, project, startEgressSchema.parse(req.body));
+    const body = startEgressSchema.parse(req.body);
+    const key = req.headers['idempotency-key'];
+    const e = await withIdempotency(
+      d.db,
+      actor,
+      project,
+      typeof key === 'string' ? key : undefined,
+      'egress.start',
+      () => d.egress.start(actor, project, body),
+    );
     return reply.status(201).send(e);
   });
   app.post(`${base}/egress/:id/stop`, { config: { permission: 'egress:write' } }, async (req) => {
@@ -115,6 +136,15 @@ export async function mediaRoutes(
       return { ok: true };
     },
   );
+  app.put(`${base}/egress-presets/:id`, { config: { permission: 'egress:write' } }, async (req) => {
+    const { actor, project, params } = await ctx(req, uuidParams);
+    return d.egress.updatePreset(
+      actor,
+      project,
+      params.id,
+      egressPresetInputSchema.parse(req.body),
+    );
+  });
   app.get(`${base}/egress-presets`, { config: { permission: 'egress:read' } }, async (req) => {
     const { actor, project } = await ctx(req, projectParams);
     return { items: await d.egress.presets(actor, project) };

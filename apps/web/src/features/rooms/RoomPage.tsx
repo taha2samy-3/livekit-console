@@ -30,6 +30,8 @@ import { formatDateTime, formatDuration, formatRelative } from '../../lib/format
 import { useMuteTrack, useParticipants, useRemoveParticipant, useRoom } from './api';
 import { EndRoomDialog } from './RoomDialogs';
 import { LiveIndicator } from './LiveIndicator';
+import { StartEgressDialog } from '../media/EgressPage';
+import { CircleDot } from 'lucide-react';
 
 export type RoomTab = 'participants' | 'metadata';
 
@@ -228,6 +230,8 @@ export function RoomPage({ project, room, tab }: { project: string; room: string
   const info = useRoom(project, room);
   const participants = useParticipants(project, room);
   const canEnd = useCan('rooms:write');
+  const canRecord = useCan('egress:write');
+  const [recording, setRecording] = useState(false);
   const now = useNow(1000);
   const [ending, setEnding] = useState(false);
   // The drawer follows the live list: it shows the latest data and closes when they leave.
@@ -277,8 +281,18 @@ export function RoomPage({ project, room, tab }: { project: string; room: string
         {info.data?.activeRecording ? (
           <StatusBadge status="recording">{t('rooms.recording')}</StatusBadge>
         ) : null}
+        {canRecord && info.data ? (
+          <Button className="ms-auto" onClick={() => setRecording(true)}>
+            <CircleDot aria-hidden className="size-4" />
+            {t('egress.start')}
+          </Button>
+        ) : null}
         {canEnd && info.data ? (
-          <Button variant="danger" className="ms-auto" onClick={() => setEnding(true)}>
+          <Button
+            variant="danger"
+            className={canRecord ? '' : 'ms-auto'}
+            onClick={() => setEnding(true)}
+          >
             {t('rooms.end')}
           </Button>
         ) : null}
@@ -367,6 +381,9 @@ export function RoomPage({ project, room, tab }: { project: string; room: string
 
       <ParticipantDrawer project={project} room={room} p={openP} onClose={() => setOpenSid(null)} />
 
+      {canRecord && recording ? (
+        <StartEgressDialog project={project} open onOpenChange={setRecording} room={room} />
+      ) : null}
       {info.data ? (
         <EndRoomDialog
           project={project}

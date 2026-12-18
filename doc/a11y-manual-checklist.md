@@ -71,3 +71,18 @@ DevTools ← Rendering ← "Emulate vision deficiencies". جرّب: **Protanopia
 
 ---
 **النتيجة:** التاريخ: ____ | القارئ والمتصفح: ____ | عدد المشاكل: ____ | issues: ____
+
+## Phase 2: الشاشات الجديدة (Egress، و Recordings، و Ingress، و Storage، و Tokens، و Playground، و Webhooks، و Telephony، و Agents، و Event log، و Project settings، و Platform → Telemetry)
+
+> بتتعمل في الـ manual pass قبل قفل Phase 2. الـ axe في الـ CI بيغطيها آليًا (`e2e/tests/a11y.spec.ts`).
+
+| # | الاختبار | النتيجة |
+|---|---|---|
+| P2-1 | ⌘K / Ctrl+K بيفتح لوحة الأوامر، والقارئ بيقرا اسمها، والأسهم بتتنقل والاختيار الحالي بيتقرا (`aria-activedescendant`)، و Esc بيقفل والـ focus بيرجع | |
+| P2-2 | التابات (Telephony و Agents) بتتنقل بالأسهم، والتاب الحالي بيتقرا "selected" | |
+| P2-3 | خطوات الـ Test call بتتقرا لما تتغير (`aria-live=polite`) من غير ما تقاطع | |
+| P2-4 | الـ secret اللي بيظهر مرة واحدة (stream key، و token) فيه تحذير بيتقرا، وزرار النسخ بيقول "Copied" | |
+| P2-5 | فلاتر الـ Event log: كل select و input ليه اسم مسموع، وزرار "شيل الفلتر" بيقول هو بيشيل إيه | |
+| P2-6 | الـ drawer بتاع تفاصيل الحدث بيفتح من `end` ورابط "Open trace" بيتقرا إنه بيفتح في تاب جديد | |
+| P2-7 | الأرقام والـ IDs والروابط بتتقرا LTR صح جوه الصفحات العربي (`bdi`/`dir=ltr`) | |
+| P2-8 | حالة الـ agent health وحالة الـ ingress بتتقرا كنص مش لون بس | |

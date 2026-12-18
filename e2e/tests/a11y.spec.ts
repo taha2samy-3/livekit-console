@@ -15,6 +15,10 @@ const ROUTES = [
   'tokens',
   'playground',
   'webhooks',
+  'telephony',
+  'agents',
+  'events',
+  'settings',
 ];
 
 /** doc/16 acceptance: every screen in every theme, in both languages (and so both directions). */

@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from '@tanstack/react-router';
-import { CircleDot, Square, Trash2 } from 'lucide-react';
+import { CircleDot, RotateCcw, Square, Trash2 } from 'lucide-react';
 import { EGRESS_TYPES, ENCODING_PRESETS, type EgressDto } from '@lkc/shared';
 import { Button } from '../../components/ui/Button';
 import { ConfirmDialog, Dialog, AlertDialog } from '../../components/ui/Dialog';
@@ -30,7 +30,7 @@ import {
   validateEgress,
   type EgressForm,
 } from './egressForm';
-import { Field, PageHeader, Table, input } from './ui';
+import { Field, PageHeader, Table, formatMs, input } from './ui';
 
 export function egressStatus(s: string): Status {
   if (s === 'EGRESS_ACTIVE' || s === 'EGRESS_STARTING') return 'recording';
@@ -82,7 +82,12 @@ export function EgressPage({ project, tab }: { project: string; tab: 'active' | 
           body={t('egress.emptyBody')}
         />
       ) : (
-        <EgressTable project={project} items={q.data} canWrite={canWrite && tab === 'active'} />
+        <EgressTable
+          project={project}
+          items={q.data}
+          canWrite={canWrite && tab === 'active'}
+          canRetry={canWrite && tab === 'ended'}
+        />
       )}
 
       <Presets project={project} canWrite={canWrite} />
@@ -97,12 +102,16 @@ function EgressTable({
   project,
   items,
   canWrite,
+  canRetry = false,
 }: {
   project: string;
   items: EgressDto[];
   canWrite: boolean;
+  /** History: start again with the same type, room and target (stream keys are not kept). */
+  canRetry?: boolean;
 }) {
   const { t, i18n } = useTranslation();
+  const [retrying, setRetrying] = useState<EgressDto | null>(null);
   const [stopping, setStopping] = useState<EgressDto | null>(null);
   const [managing, setManaging] = useState<EgressDto | null>(null);
   const stop = useStopEgress(project);
@@ -117,8 +126,10 @@ function EgressTable({
           t('egress.col.room'),
           t('egress.col.status'),
           t('egress.col.started'),
+          t('egress.col.duration'),
+          t('egress.col.startedBy'),
           t('egress.col.outputs'),
-          ...(canWrite ? [t('common.actions')] : []),
+          ...(canWrite || canRetry ? [t('common.actions')] : []),
         ]}
         rows={items.map((e) => ({
           key: e.egressId,
@@ -137,6 +148,19 @@ function EgressTable({
                 {formatDateTime(e.startedAt, i18n.language)}
               </time>
             ) : null,
+            e.startedAt
+              ? formatMs(
+                  (e.endedAt ? new Date(e.endedAt).getTime() : Date.now()) -
+                    new Date(e.startedAt).getTime(),
+                )
+              : '',
+            e.startedBy ? (
+              <IdText key="by" value={e.startedBy} label={t('egress.col.startedBy')} />
+            ) : (
+              <span key="by" className="text-muted">
+                {t('egress.outsideConsole')}
+              </span>
+            ),
             <span key="o" className="flex flex-col gap-0.5 text-[13px]">
               {e.storageTargetId ? <span>{t('egress.recordingOutput')}</span> : null}
               {e.streams.map((s) => (
@@ -157,10 +181,29 @@ function EgressTable({
                     </Button>
                   </span>,
                 ]
-              : []),
+              : canRetry && e.room
+                ? [
+                    <Button key="r" size="sm" onClick={() => setRetrying(e)}>
+                      <RotateCcw aria-hidden className="size-3.5" />
+                      {t('egress.retry')}
+                    </Button>,
+                  ]
+                : []),
           ],
         }))}
       />
+      {retrying ? (
+        <StartEgressDialog
+          project={project}
+          open
+          onOpenChange={(o) => !o && setRetrying(null)}
+          initial={{
+            type: retrying.type as EgressForm['type'],
+            room: retrying.room ?? '',
+            storageTargetId: retrying.storageTargetId ?? '',
+          }}
+        />
+      ) : null}
       <ConfirmDialog
         open={!!stopping}
         onOpenChange={(o) => !o && setStopping(null)}
@@ -292,11 +335,14 @@ export function StartEgressDialog({
   open,
   onOpenChange,
   room = '',
+  initial,
 }: {
   project: string;
   open: boolean;
   onOpenChange: (o: boolean) => void;
   room?: string;
+  /** "Retry with same settings": type, room and target of an earlier egress. */
+  initial?: Partial<EgressForm>;
 }) {
   const { t } = useTranslation();
   const toast = useToast();
@@ -304,7 +350,8 @@ export function StartEgressDialog({
   const savePreset = useCreatePreset(project);
   const targets = useStorageTargets(project, open);
   const presets = usePresets(project);
-  const [f, setF] = useState<EgressForm>(() => emptyEgressForm(room));
+  const [f, setF] = useState<EgressForm>(() => ({ ...emptyEgressForm(room), ...initial }));
+  const [idemKey, setIdemKey] = useState(() => crypto.randomUUID());
   const [errors, setErrors] = useState<Partial<Record<string, string>>>({});
   const [presetName, setPresetName] = useState('');
   const set = (patch: Partial<EgressForm>) => setF((prev) => ({ ...prev, ...patch }));
@@ -318,27 +365,31 @@ export function StartEgressDialog({
     setErrors(e);
     if (Object.keys(e).length) return;
     const req = toEgressRequest(f);
-    start.mutate(req, {
-      onSuccess: (r) => {
-        toast.success(t('egress.started', { id: r.egressId }));
-        if (presetName.trim())
-          savePreset.mutate(
-            {
-              name: presetName.trim(),
-              type: f.type,
-              options: req.options ?? {},
-              output: req.output.storageTargetId
-                ? { storageTargetId: req.output.storageTargetId }
-                : {},
-            },
-            { onError: (x) => toast.error(x) },
-          );
-        setF(emptyEgressForm(room));
-        setPresetName('');
-        onOpenChange(false);
+    start.mutate(
+      { ...req, idempotencyKey: idemKey },
+      {
+        onSuccess: (r) => {
+          setIdemKey(crypto.randomUUID());
+          toast.success(t('egress.started', { id: r.egressId }));
+          if (presetName.trim())
+            savePreset.mutate(
+              {
+                name: presetName.trim(),
+                type: f.type,
+                options: req.options ?? {},
+                output: req.output.storageTargetId
+                  ? { storageTargetId: req.output.storageTargetId }
+                  : {},
+              },
+              { onError: (x) => toast.error(x) },
+            );
+          setF(emptyEgressForm(room));
+          setPresetName('');
+          onOpenChange(false);
+        },
+        onError: (x) => toast.error(x),
       },
-      onError: (x) => toast.error(x),
-    });
+    );
   };
 
   return (

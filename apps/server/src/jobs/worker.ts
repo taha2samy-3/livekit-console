@@ -12,6 +12,10 @@ import { Deprovisioner } from '../services/deprovision.js';
 import { reconcileEgress, reconcileRooms, runRetention } from './reconcile.js';
 import { runRecordingRetention } from '../services/recordings.js';
 import { S3ObjectStore } from '../storage/s3.js';
+import { buildWideEvents, ConsoleEventWriter, wideEventRetention } from '../services/wideEvents.js';
+import { checkAgentHealth } from '../services/agents.js';
+import { runOtelExport } from '../otel/export.js';
+import { IDEMPOTENCY_TTL_HOURS } from '../services/idempotency.js';
 
 export type JobDeps = {
   cfg: Config;
@@ -65,7 +69,39 @@ export async function startJobs(d: JobDeps): Promise<() => Promise<void>> {
     },
     { name: 'retention', cron: '17 3 * * *', run: () => runRetention(d.db.systemPool, d.log) },
     { name: 'purge-sessions', cron: '*/30 * * * *', run: () => d.sessions.purgeExpired() },
+    // Phase 2 (doc/20 M3–M5)
+    { name: 'wide-events', cron: '* * * * *', run: () => buildWideEvents(d.db.systemPool, d.log) },
+    {
+      name: 'wide-events-retention',
+      cron: '47 3 * * *',
+      run: async () => {
+        await wideEventRetention(d.db.systemPool);
+        await d.db.systemPool.query(
+          `DELETE FROM idempotency_keys WHERE created_at < now() - make_interval(hours => $1)`,
+          [IDEMPOTENCY_TTL_HOURS],
+        );
+      },
+    },
+    {
+      name: 'agent-health',
+      cron: '* * * * *',
+      run: () => checkAgentHealth(d.db.systemPool, d.log),
+    },
+    {
+      name: 'otel-export',
+      cron: '* * * * *',
+      run: () =>
+        runOtelExport({
+          pool: d.db.systemPool,
+          log: d.log,
+          piiSecret: d.cfg.OTEL_PII_KEY ?? d.cfg.SESSION_ENC_KEY,
+          environment: d.cfg.DEPLOYMENT_ENVIRONMENT,
+          secretsDir: d.cfg.SECRETS_DIR,
+        }),
+    },
   ];
+  // `console.job` wide events (doc/12 §4.4): one per run, written in batches.
+  const jobEvents = new ConsoleEventWriter(d.db.systemPool, d.log, 5000);
 
   // Deprovisioning layers 4 and 5 (doc/02 §5). Needs the Keycloak service account; without it
   // the jobs are skipped loudly, because users removed from Keycloak would stay in rooms.
@@ -105,6 +141,14 @@ export async function startJobs(d: JobDeps): Promise<() => Promise<void>> {
       } finally {
         instruments.jobRuns.add(1, { job: job.name, outcome });
         instruments.jobDuration.record((Date.now() - started) / 1000, { job: job.name });
+        jobEvents.push({
+          type: 'console.job',
+          projectId: null,
+          start: new Date(started),
+          end: new Date(),
+          status: outcome,
+          attrs: { job: job.name },
+        });
         d.log.debug({ job: job.name, ms: Date.now() - started }, 'job run');
       }
     });
@@ -114,5 +158,8 @@ export async function startJobs(d: JobDeps): Promise<() => Promise<void>> {
     d.log.error({ err }, 'initial retention failed'),
   );
   d.log.info({ jobs: jobs.map((j) => j.name) }, 'jobs worker started');
-  return () => boss.stop({ graceful: true, timeout: 20_000 });
+  return async () => {
+    await boss.stop({ graceful: true, timeout: 20_000 });
+    await jobEvents.flush();
+  };
 }

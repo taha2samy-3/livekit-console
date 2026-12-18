@@ -1,8 +1,10 @@
 import {
   DisconnectReason,
   EgressStatus,
+  IngressState_Status,
   ParticipantInfo_Kind,
   type EgressInfo,
+  type ParticipantInfo,
 } from '@livekit/protocol';
 import type { WebhookEvent } from 'livekit-server-sdk';
 import type pg from 'pg';
@@ -93,6 +95,8 @@ export class WebhookPipeline {
     private readonly registry: ProjectRegistry,
     private readonly livekit: LiveKitAdapter,
     private readonly log: Logger,
+    /** Called after a `room_started` is committed (auto-recording, P2-16). Errors are logged. */
+    private readonly onRoomStarted?: (project: ProjectContext, fullRoom: string) => Promise<void>,
   ) {}
 
   async receive(
@@ -179,6 +183,10 @@ export class WebhookPipeline {
         await EventBus.publish(client, live); // NOTIFY is delivered on COMMIT
       }
       await client.query('COMMIT');
+      if (project && event.event === 'room_started' && event.room?.name && this.onRoomStarted)
+        void this.onRoomStarted(project, event.room.name).catch((err) =>
+          this.log.error({ err, room: event.room?.name }, 'room_started hook failed'),
+        );
       return { status: 'stored', eventId: event.id, projectId: project?.id ?? null };
     } catch (err) {
       await client.query('ROLLBACK').catch(() => {});
@@ -275,6 +283,14 @@ export class WebhookPipeline {
            WHERE rs.id = $1`,
           [roomSessionId, kind === 'sip', kind === 'agent'],
         );
+        if (kind === 'sip')
+          await upsertSipCall(
+            c,
+            project,
+            p,
+            joined,
+            room?.name ? fromLiveKitRoom(project, room.name) : null,
+          );
         return;
       }
       case 'participant_left':
@@ -284,6 +300,28 @@ export class WebhookPipeline {
         await c.query(
           `UPDATE participant_sessions SET left_at = $2, left_reason = $3 WHERE participant_sid = $1 AND left_at IS NULL`,
           [p.sid, at, leftReason(e)],
+        );
+        const callId = p.attributes?.['sip.callID'];
+        if (p.kind === ParticipantInfo_Kind.SIP && callId)
+          await c.query(
+            `UPDATE sip_calls SET ended_at = coalesce(ended_at, $2), end_reason = coalesce(end_reason, $3),
+               status = 'ended' WHERE sip_call_id = $1`,
+            [callId, at, p.attributes?.['sip.callStatus'] || leftReason(e)],
+          );
+        return;
+      }
+      case 'ingress_started':
+      case 'ingress_ended': {
+        const info = e.ingressInfo;
+        if (!info?.ingressId) return;
+        await c.query(
+          `UPDATE ingress_items SET status = $2, status_at = $3 WHERE ingress_id = $1 AND project_id = $4`,
+          [
+            info.ingressId,
+            IngressState_Status[info.state?.status ?? 0] ?? 'ENDPOINT_INACTIVE',
+            at,
+            project.id,
+          ],
         );
         return;
       }
@@ -421,4 +459,47 @@ export async function insertRecordings(
       ],
     );
   }
+}
+
+/**
+ * A SIP participant is one call (P2-05). LiveKit sets `sip.*` attributes; the direction follows
+ * from which kind of trunk the project registered (outbound trunks are only used for dial-out).
+ * For inbound calls `phoneNumber` is the caller; for outbound it is the callee.
+ */
+async function upsertSipCall(
+  c: Pick<pg.PoolClient, 'query'>,
+  project: ProjectContext,
+  p: ParticipantInfo,
+  at: Date,
+  room: string | null,
+): Promise<void> {
+  const a = p.attributes ?? {};
+  const callId = a['sip.callID'];
+  if (!callId) return;
+  const trunkId = a['sip.trunkID'] || null;
+  const { rows } = await c.query<{ t: string }>(
+    `SELECT resource_type AS t FROM sip_ownership WHERE resource_id = $1`,
+    [trunkId],
+  );
+  const outbound = rows[0]?.t === 'outbound_trunk';
+  const remote = a['sip.phoneNumber'] || null;
+  const local = a['sip.trunkPhoneNumber'] || null;
+  await c.query(
+    `INSERT INTO sip_calls (project_id, sip_call_id, direction, trunk_id, from_number, to_number, room_name,
+                            participant_identity, status, started_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+     ON CONFLICT (sip_call_id) DO UPDATE SET status = EXCLUDED.status`,
+    [
+      project.id,
+      callId,
+      outbound ? 'outbound' : 'inbound',
+      trunkId,
+      outbound ? local : remote,
+      outbound ? remote : local,
+      room,
+      p.identity,
+      a['sip.callStatus'] || 'active',
+      at,
+    ],
+  );
 }
