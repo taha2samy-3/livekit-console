@@ -1,0 +1,8 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-connections
+  labels: {{- include "lkc.labels" . | nindent 4 }}
+data:
+  connections.yaml: |
+{{ toYaml .Values.connections | indent 4 }}

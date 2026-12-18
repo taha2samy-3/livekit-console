@@ -1,0 +1,29 @@
+{{- if .Values.ingress.enabled }}
+# /webhooks/*, /internal/* and /metrics are deliberately NOT routed: LiveKit reaches the Service
+# inside the cluster (doc/11 §4.2).
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ .Release.Name }}
+  labels: {{- include "lkc.labels" . | nindent 4 }}
+  {{- with .Values.ingress.annotations }}
+  annotations: {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  ingressClassName: {{ .Values.ingress.className }}
+  tls:
+    - hosts: [ {{ .Values.ingress.host | quote }} ]
+      secretName: {{ .Values.ingress.tlsSecretName }}
+  rules:
+    - host: {{ .Values.ingress.host | quote }}
+      http:
+        paths:
+          {{- range $p := list "/api" "/auth" "/mcp" "/.well-known" }}
+          - path: {{ $p }}
+            pathType: Prefix
+            backend: { service: { name: {{ $.Release.Name }}-server, port: { name: http } } }
+          {{- end }}
+          - path: /
+            pathType: Prefix
+            backend: { service: { name: {{ .Release.Name }}-web, port: { name: http } } }
+{{- end }}

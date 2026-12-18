@@ -1,0 +1,34 @@
+{{- $c := dict "component" "jobs" "Release" .Release "Chart" .Chart "Values" .Values }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}-jobs
+  labels: {{- include "lkc.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.jobs.replicas }}
+  selector:
+    matchLabels: {{- include "lkc.selector" $c | nindent 6 }}
+  template:
+    metadata:
+      labels: {{- include "lkc.selector" $c | nindent 8 }}
+    spec:
+      serviceAccountName: {{ .Release.Name }}
+      automountServiceAccountToken: false
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext: { runAsNonRoot: true, seccompProfile: { type: RuntimeDefault } }
+      containers:
+        - name: jobs
+          image: {{ include "lkc.serverImage" . }}
+          imagePullPolicy: {{ .Values.image.server.pullPolicy }}
+          env:
+            - { name: ROLE, value: jobs }
+            - { name: PORT, value: "3001" }
+            {{- include "lkc.env" . | nindent 12 }}
+          ports: [ { name: http, containerPort: 3001 } ]
+          livenessProbe: { httpGet: { path: /healthz, port: http }, periodSeconds: 15 }
+          resources: {{- toYaml .Values.jobs.resources | nindent 12 }}
+          {{- include "lkc.containerSecurity" . | nindent 10 }}
+          volumeMounts: {{- include "lkc.volumeMounts" . | nindent 12 }}
+      volumes: {{- include "lkc.volumes" . | nindent 8 }}

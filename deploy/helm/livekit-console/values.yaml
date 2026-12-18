@@ -1,0 +1,80 @@
+# Secrets are never in this file or in Git: every secret is referenced by the name of an existing
+# Kubernetes Secret (created by External Secrets Operator or Vault), doc/11 §4.3.
+
+image:
+  server:
+    { repository: ghcr.io/taha2samy-3/livekit-console-server, tag: '', pullPolicy: IfNotPresent }
+  web: { repository: ghcr.io/taha2samy-3/livekit-console-web, tag: '', pullPolicy: IfNotPresent }
+imagePullSecrets: []
+
+publicUrl: https://console.example.com
+logLevel: info
+
+oidc:
+  issuer: https://sso.example.com/realms/company
+  clientId: livekit-console
+  apiAudience: livekit-console-api
+keycloak:
+  adminUrl: https://sso.example.com
+  realm: company
+  adminClientId: livekit-console-admin
+
+otel:
+  endpoint: '' # e.g. http://otel-collector.observability.svc:4318; empty = telemetry off
+  environment: prod
+  samplerArg: '0.1'
+
+# Existing Secrets and the keys the Console reads from them.
+secrets:
+  oidc: { name: console-oidc, key: OIDC_CLIENT_SECRET }
+  session: { name: console-session, key: SESSION_ENC_KEY }
+  db:
+    name: console-db # keys: DATABASE_URL, DATABASE_URL_JOBS, DATABASE_URL_MIGRATE
+  keycloakAdmin: { name: console-keycloak-admin, key: KEYCLOAK_ADMIN_CLIENT_SECRET }
+  # One entry per LiveKit connection, named like the connection's apiSecretRef.
+  # Mounted as files under /secrets/<ref>.
+  livekit: []
+  #  - { ref: LK_PROD_API_SECRET, secretName: console-lk-prod, key: LK_API_SECRET }
+
+# Rendered into a ConfigMap and read on first start (CONNECTIONS_BOOTSTRAP). No secrets here.
+connections:
+  connections: []
+  projects: []
+
+web:
+  replicas: 2
+  resources: { requests: { cpu: 50m, memory: 64Mi }, limits: { memory: 128Mi } }
+server:
+  replicas: 2
+  resources: { requests: { cpu: 200m, memory: 256Mi }, limits: { cpu: '1', memory: 512Mi } }
+  autoscaling: { enabled: true, minReplicas: 2, maxReplicas: 6, targetCPUUtilizationPercentage: 70 }
+jobs:
+  replicas: 1
+  resources: { requests: { cpu: 100m, memory: 256Mi }, limits: { memory: 512Mi } }
+migrate:
+  resources: { requests: { cpu: 100m, memory: 128Mi }, limits: { memory: 256Mi } }
+
+pdb: { enabled: true, minAvailable: 1 }
+
+ingress:
+  enabled: true
+  className: nginx
+  host: console.example.com
+  tlsSecretName: console-tls
+  annotations:
+    # SSE: no buffering, long read timeout (doc/11 §4.2)
+    nginx.ingress.kubernetes.io/proxy-buffering: 'off'
+    nginx.ingress.kubernetes.io/proxy-read-timeout: '3600'
+
+networkPolicy:
+  enabled: true
+  ingressControllerNamespace: ingress-nginx
+  livekitNamespace: livekit
+  # Where console-server and console-jobs may connect. Adjust to your cluster; these are namespaces.
+  egressNamespaces: [livekit, keycloak, observability]
+  postgres:
+    # Managed Postgres: set cidr. In-cluster: set namespace (and podSelector labels if needed).
+    cidr: ''
+    namespace: ''
+    port: 5432
+  dnsNamespace: kube-system

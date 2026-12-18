@@ -1,0 +1,6 @@
+apiVersion: v2
+name: livekit-console
+description: Console for a self-hosted LiveKit (web, API, jobs, migrations)
+type: application
+version: 0.1.0
+appVersion: '0.1.0'
