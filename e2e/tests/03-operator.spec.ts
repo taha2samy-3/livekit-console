@@ -17,10 +17,10 @@ test('3+5. a new room appears live, operator mutes and removes, the audit shows 
     await page.getByRole('link', { name: room }).click();
     await expect(page.getByText('e2e-bot').first()).toBeVisible({ timeout: 20_000 });
     await page
-      .getByRole('button', { name: /Mute Microphone/ })
+      .getByRole('button', { name: /Mute Camera/ })
       .first()
       .click();
-    await expect(page.getByRole('button', { name: /Unmute Microphone/ }).first()).toBeVisible();
+    await expect(page.getByRole('button', { name: /Unmute Camera/ }).first()).toBeVisible();
 
     await page
       .getByRole('button', { name: /Actions for/ })

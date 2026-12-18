@@ -116,6 +116,8 @@ export class Deprovisioner {
     const since = rows[0]?.value.time ?? now;
     const events = await keycloak.userEvents(since);
     const subs = deprovisionedUsers(events);
+    if (events.length > 0)
+      this.d.log.info({ events: events.length, users: subs.length }, 'deprovision: admin events');
     for (const sub of subs) await this.deprovision(sub, 'event');
     const next = events.reduce((m, e) => Math.max(m, e.time), since);
     await pool.query(
