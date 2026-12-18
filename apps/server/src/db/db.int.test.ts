@@ -25,6 +25,7 @@ import { AuditLogService } from '../services/auditLog.js';
 import { RoomService } from '../services/rooms.js';
 import { WhereIsService } from '../services/whereIs.js';
 import { OverviewService } from '../services/overview.js';
+import { Deprovisioner } from '../services/deprovision.js';
 import type { ProjectContext } from '../services/projects.js';
 import { FakeLiveKit, silentLog } from '../test/fakes.js';
 import { startTestPg, type TestPg } from '../test/pg.js';
@@ -494,5 +495,54 @@ describe('overview (P1-15)', () => {
     expect(o.health.livekit).toBe('ok');
     expect(o.health.nodes).toBeNull();
     expect(o.kpis.roomsWithSip).toBeGreaterThanOrEqual(0);
+  });
+});
+
+describe('deprovision poll cursor (P1-17)', () => {
+  it('starts from now, then only handles newer events and advances the cursor', async () => {
+    const sub = '0193f001-0000-7000-8000-0000000000f1';
+    const t0 = Date.now();
+    let events: Array<{
+      time: number;
+      operationType: string;
+      resourceType: string;
+      resourcePath: string;
+      representation?: string;
+    }> = [];
+    const seenSince: number[] = [];
+    const deleted: string[] = [];
+    const dep = new Deprovisioner({
+      pool: pg.dbs.systemPool,
+      registry,
+      livekit: new FakeLiveKit(),
+      sessions: {
+        deleteBy: async (m: { sub?: string }) => (deleted.push(m.sub ?? ''), 0),
+      } as never,
+      audit: new AuditWriter(pg.dbs.system, silentLog),
+      keycloak: {
+        getUser: async () => null,
+        userEvents: async (since: number) => (
+          seenSince.push(since),
+          events.filter((e) => e.time > since)
+        ),
+      },
+      log: silentLog,
+    });
+    expect(await dep.pollEvents(t0)).toEqual([]);
+    expect(seenSince).toEqual([t0]);
+    events = [
+      {
+        time: t0 + 5,
+        operationType: 'UPDATE',
+        resourceType: 'USER',
+        resourcePath: `users/${sub}`,
+        representation: '{"enabled":false}',
+      },
+    ];
+    expect(await dep.pollEvents(t0 + 10)).toEqual([sub]);
+    expect(deleted).toEqual([sub]);
+    // same event again: the cursor moved past it
+    expect(await dep.pollEvents(t0 + 20)).toEqual([]);
+    expect(seenSince[2]).toBe(t0 + 5);
   });
 });
