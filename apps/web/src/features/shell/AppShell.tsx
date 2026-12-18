@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { DropdownMenu } from 'radix-ui';
 import {
   AlertTriangle,
@@ -20,11 +20,11 @@ import {
 } from 'lucide-react';
 import type { Permission } from '@lkc/shared';
 import { LANGS, setLang, type Lang } from '../../i18n';
-import { getMe, logout, projectPath, api } from '../../lib/api';
+import { getMe, logout } from '../../lib/api';
 import { getThemePref, setThemePref, THEMES, type ThemePref } from '../../lib/theme';
 import { useCan, useMe, useProjectSummary } from '../../lib/session';
-import { roomsKey, useNow } from '../../lib/live';
-import type { RoomDto } from '@lkc/shared';
+import { useNow } from '../../lib/live';
+import { useRooms } from '../rooms/api';
 import { Button } from '../../components/ui/Button';
 import { ConfirmDialog } from '../../components/ui/Dialog';
 import { StatusBadge } from '../../components/ui/StatusBadge';
@@ -243,18 +243,15 @@ function UserMenu() {
 function LiveRoomCount({ project }: { project: string }) {
   const { t } = useTranslation();
   const can = useCan('rooms:read');
-  const { data } = useQuery({
-    queryKey: roomsKey(project),
-    queryFn: () => api<{ items: RoomDto[] }>(projectPath(project, '/rooms')),
-    enabled: can,
-  });
+  const rooms = useRooms(project);
+  const data = can ? rooms.data : undefined;
   if (!data) return null;
   return (
     <span
       className="ms-auto rounded-full bg-surface-3 px-1.5 text-[12px] tabular-nums text-muted"
-      aria-label={t('nav.roomsCount', { count: data.items.length })}
+      aria-label={t('nav.roomsCount', { count: data.length })}
     >
-      {data.items.length}
+      {data.length}
     </span>
   );
 }

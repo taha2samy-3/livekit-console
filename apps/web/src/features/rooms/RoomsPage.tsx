@@ -81,7 +81,7 @@ export function RoomsPage({ project, q }: { project: string; q: string }) {
       ) : (
         <div className="overflow-x-auto rounded-[var(--radius-card)] border border-border bg-surface-1">
           <table className="w-full border-collapse text-start">
-            <thead className="sticky top-14 bg-surface-1">
+            <thead className="bg-surface-1">
               <tr className="border-b border-border text-[12px] text-muted">
                 <th scope="col" className="px-3 py-2 text-start font-medium">
                   {t('rooms.col.name')}
