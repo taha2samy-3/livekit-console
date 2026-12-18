@@ -35,3 +35,21 @@ doc/             plan, decisions, roadmap
 ## Checks
 
 `pnpm lint && pnpm typecheck && pnpm test` locally; integration tests (Testcontainers) run in CI on every pull request.
+
+CI runs in parallel jobs: lint/typecheck/unit, integration (core, ops), E2E (core, media, sip
+with SIPp), Explorer performance (5M wide events), OTel export into a real Collector, the media
+stack, and the Helm chart with both images. An owner-only `/test` comment runs the load test.
+
+## Release
+
+Push a tag `vX.Y.Z` (or `vX.Y.Z-rc.N` for a pre-release). The release workflow runs the full CI,
+then publishes:
+
+- images `ghcr.io/taha2samy-3/livekit-console-server` and `-web` (`X.Y.Z`, `X.Y`, `latest`;
+  amd64 and arm64, with SBOM and provenance),
+- the Helm chart `oci://ghcr.io/taha2samy-3/charts/livekit-console` (version `X.Y.Z`),
+- a GitHub Release with the packaged chart.
+
+```sh
+helm install console oci://ghcr.io/taha2samy-3/charts/livekit-console --version X.Y.Z -f values.yaml
+```

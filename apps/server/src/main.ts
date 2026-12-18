@@ -27,6 +27,11 @@ import { IngressService } from './services/ingress.js';
 import { TokenService } from './services/tokens.js';
 import { WebhookViewerService } from './services/webhookViewer.js';
 import { S3ObjectStore } from './storage/s3.js';
+import { SipService } from './services/sip.js';
+import { AgentService } from './services/agents.js';
+import { ConsoleEventWriter, WideEventService } from './services/wideEvents.js';
+import { autoRecordHook, loadPlatformTelemetry, SettingsService } from './services/settings.js';
+import { senderFor, testExport } from './otel/export.js';
 import { startTelemetry } from './telemetry/index.js';
 import { startJobs } from './jobs/worker.js';
 
@@ -82,9 +87,18 @@ async function main() {
     await bus.start();
     shutdown.unshift(() => bus.stop());
     const roomService = new RoomService({ livekit, audit });
-    const webhooks = new WebhookPipeline(db.systemPool, registry, livekit, log);
     const store = new S3ObjectStore(cfg.SECRETS_DIR);
     const storage = new StorageService(db.app, store, audit);
+    const egress = new EgressService({ db: db.app, livekit, storage, store, audit });
+    const webhooks = new WebhookPipeline(
+      db.systemPool,
+      registry,
+      livekit,
+      log,
+      autoRecordHook(db.systemPool, egress, log),
+    );
+    const consoleEvents = new ConsoleEventWriter(db.systemPool, log);
+    shutdown.unshift(() => consoleEvents.flush());
     const app = await buildApp({
       log,
       db,
@@ -105,12 +119,27 @@ async function main() {
       },
       media: {
         storage,
-        egress: new EgressService({ db: db.app, livekit, storage, store, audit }),
+        egress,
         recordings: new RecordingService(db.app, storage, store, audit),
         ingress: new IngressService(db.app, livekit, audit),
         tokens: new TokenService(db.app, livekit, audit),
         webhooks: new WebhookViewerService(db.app, webhooks, audit),
+        db: db.app,
       },
+      ops: {
+        sip: new SipService(db.app, livekit, audit),
+        agents: new AgentService(db.app, livekit, audit),
+        wideEvents: new WideEventService(db.app, audit),
+        settings: new SettingsService(db.app, db.systemPool, audit),
+        traceLink: async () =>
+          (await loadPlatformTelemetry(db.systemPool)).traceLinkTemplate ?? null,
+        testExport: async () =>
+          testExport(
+            senderFor(await loadPlatformTelemetry(db.systemPool), cfg.SECRETS_DIR),
+            cfg.DEPLOYMENT_ENVIRONMENT,
+          ),
+      },
+      consoleEvents,
     });
     await app.listen({ host: cfg.HOST, port: cfg.PORT });
     shutdown.unshift(() => app.close());

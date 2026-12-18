@@ -5,10 +5,12 @@ on:
   pull_request:
   push:
     branches: [main]
+  # The release workflow runs the whole suite before it publishes anything.
+  workflow_call:
 
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -38,9 +40,16 @@ jobs:
         run: pnpm --filter @lkc/web build-storybook
 
   integration:
-    name: Integration tests (Testcontainers)
+    name: Integration (${{ matrix.suite }})
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        # One Postgres container per file; the files run on separate runners in parallel.
+        include:
+          - { suite: core, file: src/db/db.int.test.ts }
+          - { suite: ops, file: src/db/ops.int.test.ts }
     steps:
       - uses: actions/checkout@v7
       - uses: jdx/mise-action@v5
@@ -53,7 +62,7 @@ jobs:
           key: pnpm-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
           restore-keys: pnpm-${{ runner.os }}-
       - run: pnpm install --frozen-lockfile
-      - run: pnpm test:integration
+      - run: pnpm --filter @lkc/server exec vitest run --project integration ${{ matrix.file }}
 
   deploy:
     name: Helm chart and container images
@@ -104,9 +113,25 @@ jobs:
         run: docker compose -f deploy/dev/compose.yaml --profile media --profile sip logs --tail 60 livekit egress ingress sip
 
   e2e:
-    name: E2E (Playwright, real Keycloak + LiveKit)
+    name: E2E ${{ matrix.suite }} (Playwright, real Keycloak + LiveKit)
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - suite: core
+            tests: tests/01 tests/02 tests/03 tests/04 tests/05 tests/06 tests/07 tests/10 tests/12 tests/a11y
+            profiles: --profile media --profile storage
+            services: postgres keycloak redis livekit egress ingress s3
+          - suite: media
+            tests: tests/08 tests/09
+            profiles: --profile media --profile storage
+            services: postgres keycloak redis livekit egress ingress s3
+          - suite: sip
+            tests: tests/11
+            profiles: --profile media --profile storage --profile sip
+            services: postgres keycloak redis livekit s3 sip
     steps:
       - uses: actions/checkout@v7
       - uses: jdx/mise-action@v5
@@ -119,10 +144,13 @@ jobs:
           key: pnpm-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
           restore-keys: pnpm-${{ runner.os }}-
       - run: pnpm install --frozen-lockfile
-      - name: Start Postgres, Keycloak, LiveKit, Egress, Ingress and SeaweedFS
+      - name: SIPp (the carrier in the telephony tests, IMP-028)
+        if: matrix.suite == 'sip'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq sip-tester
+      - name: Start Postgres, Keycloak, LiveKit and the services this suite needs
         run: |
-          docker compose -f deploy/dev/compose.yaml --profile media --profile storage \
-            up -d --wait postgres keycloak redis livekit egress ingress s3
+          docker compose -f deploy/dev/compose.yaml ${{ matrix.profiles }} \
+            up -d --wait ${{ matrix.services }}
           # The recordings bucket (SeaweedFS does not create buckets on first write).
           for i in $(seq 1 30); do
             curl -fsS --aws-sigv4 "aws:amz:us-east-1:s3" --user console-dev:console-dev-secret \
@@ -144,8 +172,9 @@ jobs:
           echo "stack did not become ready"; tail -n 40 "$RUNNER_TEMP"/*.log; exit 1
       - run: pnpm --filter @lkc/e2e exec playwright install --with-deps chromium
       - run: docker pull livekit/livekit-cli:v3.0.2
-      - run: docker pull jrottenberg/ffmpeg:7.1-ubuntu2404
-      - run: pnpm --filter @lkc/e2e e2e
+      - if: matrix.suite == 'media'
+        run: docker pull jrottenberg/ffmpeg:7.1-ubuntu2404
+      - run: pnpm --filter @lkc/e2e e2e ${{ matrix.tests }}
       - name: Service logs
         if: failure()
         run: |
@@ -157,7 +186,7 @@ jobs:
           curl -s -o /dev/null -w "admin users status: %{http_code}\n" -H "authorization: Bearer $T" "http://localhost:58080/admin/realms/livekit-dev/users?max=1"
           tail -n 40 "$RUNNER_TEMP"/api.log "$RUNNER_TEMP"/web.log
           echo "== egress / ingress =="
-          docker compose -f deploy/dev/compose.yaml --profile media logs --tail 60 egress ingress
+          docker compose -f deploy/dev/compose.yaml ${{ matrix.profiles }} logs --tail 60 egress ingress sip || true
           echo "== egress jobs =="
           docker compose -f deploy/dev/compose.yaml exec -T postgres psql -U postgres -d console -c "select egress_id, type, status, left(coalesce(error,''),100), ended_at is not null as ended from egress_jobs order by updated_at desc limit 10"
           echo "== jobs (errors, warnings, deprovision) =="
@@ -165,8 +194,77 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: e2e-report
+          name: e2e-report-${{ matrix.suite }}
           path: |
             e2e/playwright-report
             e2e/test-results
           retention-days: 7
+
+  perf:
+    name: Explorer performance (5M wide events < 2 s)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: jdx/mise-action@v5
+        with:
+          cache: true
+      - name: pnpm store cache
+        uses: actions/cache@v6
+        with:
+          path: ~/.local/share/pnpm/store
+          key: pnpm-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: pnpm-${{ runner.os }}-
+      - run: pnpm install --frozen-lockfile
+      - run: docker compose -f deploy/dev/compose.yaml up -d --wait postgres
+      - name: Migrate
+        run: |
+          cp apps/server/.env.example apps/server/.env
+          pnpm --filter @lkc/server db:migrate
+          docker compose -f deploy/dev/compose.yaml exec -T postgres psql -U postgres -d console -qc \
+            "INSERT INTO connections (name, url, api_key, api_secret_ref, mode) VALUES ('perf', 'http://lk.invalid', 'k', 'X', 'shared');
+             INSERT INTO projects (slug, name, connection_id, room_prefix, keycloak_group)
+             SELECT 'perf', 'Perf', id, 'perf--', '/projects/perf' FROM connections WHERE name = 'perf';"
+      - run: deploy/ci/perf-wide-events.sh
+
+  otel:
+    name: OTel export into a real Collector
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: jdx/mise-action@v5
+        with:
+          cache: true
+      - name: pnpm store cache
+        uses: actions/cache@v6
+        with:
+          path: ~/.local/share/pnpm/store
+          key: pnpm-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: pnpm-${{ runner.os }}-
+      - run: pnpm install --frozen-lockfile
+      - name: Start the Collector (OTLP/HTTP in, file out)
+        run: |
+          mkdir -p "$RUNNER_TEMP/otel" && chmod 777 "$RUNNER_TEMP/otel"
+          docker run -d --name otel -p 4318:4318 \
+            -v "$PWD/deploy/otel/collector-ci.yaml:/etc/otelcol/config.yaml:ro" -v "$RUNNER_TEMP/otel:/out" \
+            otel/opentelemetry-collector-contrib:0.120.0 --config /etc/otelcol/config.yaml
+          for i in $(seq 1 30); do curl -s -o /dev/null -X POST localhost:4318/v1/traces -H 'content-type: application/json' -d '{}' && break; sleep 1; done
+      - name: Export through the Console's exporter
+        run: |
+          cd apps/server
+          TRACE=$(pnpm exec tsx --conditions=source scripts/otel-smoke.ts http://127.0.0.1:4318 | tail -n1)
+          echo "TRACE=$TRACE" >> "$GITHUB_ENV"
+      - name: The Collector received traces, logs and metrics, with no raw identity
+        run: |
+          sleep 5
+          f="$RUNNER_TEMP/otel/otel.json"
+          grep -q "$TRACE" "$f"
+          grep -q 'livekit.wide.participant.session' "$f"
+          grep -q 'livekit.room.sessions\|livekit.participant.duration' "$f"
+          grep -q 'livekit_console.test' "$f"
+          ! grep -q 'ci-secret-identity' "$f"
+          ! grep -q 'CI Person' "$f"
+      - name: Collector logs
+        if: failure()
+        run: docker logs otel | tail -n 50; cat "$RUNNER_TEMP/otel/otel.json" | head -c 4000 || true

@@ -1,4 +1,15 @@
-import { EgressInfo, IngressInfo, ParticipantInfo, Room, TrackInfo } from '@livekit/protocol';
+import {
+  AgentDispatch,
+  EgressInfo,
+  IngressInfo,
+  ParticipantInfo,
+  Room,
+  SIPDispatchRuleInfo,
+  SIPInboundTrunkInfo,
+  SIPOutboundTrunkInfo,
+  SIPParticipantInfo,
+  TrackInfo,
+} from '@livekit/protocol';
 import { pino } from 'pino';
 import { actorFromClaims, type Actor } from '../auth/actor.js';
 import type { OidcPort } from '../http/auth-plugin.js';
@@ -126,6 +137,52 @@ export class FakeLiveKit extends LiveKitAdapter {
     } as unknown as ReturnType<LiveKitAdapter['ingress']>;
   }
 
+  override sip() {
+    const log = (m: string) => this.calls.push(m);
+    const inbound = new SIPInboundTrunkInfo({
+      sipTrunkId: 'ST_1',
+      name: 'in',
+      numbers: ['+201000000001'],
+    });
+    return {
+      listSipInboundTrunk: async () => [inbound],
+      listSipOutboundTrunk: async () => [],
+      createSipInboundTrunk: async () => (log('createSipInboundTrunk'), inbound),
+      createSipOutboundTrunk: async () => (
+        log('createSipOutboundTrunk'),
+        new SIPOutboundTrunkInfo({ sipTrunkId: 'ST_2', name: 'out', address: 'sip.invalid' })
+      ),
+      deleteSipTrunk: async () => void log('deleteSipTrunk'),
+      listSipDispatchRule: async () => [],
+      createSipDispatchRule: async () => (
+        log('createSipDispatchRule'),
+        new SIPDispatchRuleInfo({ sipDispatchRuleId: 'SDR_1', name: 'r', trunkIds: ['ST_1'] })
+      ),
+      deleteSipDispatchRule: async () => void log('deleteSipDispatchRule'),
+      createSipParticipant: async () => (
+        log('createSipParticipant'),
+        new SIPParticipantInfo({
+          participantId: 'PA_sip',
+          participantIdentity: 'sip_1',
+          sipCallId: 'SCL_1',
+        })
+      ),
+      transferSipParticipant: async () => void log('transferSipParticipant'),
+    } as unknown as ReturnType<LiveKitAdapter['sip']>;
+  }
+
+  override agentDispatch() {
+    const log = (m: string) => this.calls.push(m);
+    return {
+      listDispatch: async () => [],
+      createDispatch: async (room: string, agentName: string) => (
+        log('createDispatch'),
+        new AgentDispatch({ id: 'AD_1', agentName, room })
+      ),
+      deleteDispatch: async () => void log('deleteDispatch'),
+    } as unknown as ReturnType<LiveKitAdapter['agentDispatch']>;
+  }
+
   override async participantToken() {
     this.calls.push('participantToken');
     return 'jwt';
@@ -185,6 +242,29 @@ export function fakeMediaDb(): never {
     n: '0',
     errors: '0',
     v: null,
+    // Phase 2 ops (SIP, agents, wide events, settings)
+    resource_id: 'ST_1',
+    sip_call_id: 'SCL_1',
+    direction: 'inbound',
+    trunk_id: 'ST_1',
+    from_number: '+201000000002',
+    to_number: '+201000000001',
+    participant_identity: 'sip_1',
+    end_reason: null,
+    agent_name: 'bot',
+    description: '',
+    health_url: null,
+    health_ok: null,
+    health_checked_at: null,
+    health_error: null,
+    ts_start: at,
+    ts_end: at,
+    identity: 'u1',
+    kind: 'standard',
+    trace_id: null,
+    attrs: {},
+    query: { type: 'participant.session', filters: [], groupBy: [], range: '24h' },
+    settings: {},
   };
   return {
     transaction: async (fn: (tx: unknown) => Promise<unknown>) => {

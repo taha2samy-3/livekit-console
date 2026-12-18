@@ -25,7 +25,12 @@
     "tokens": "Tokens",
     "playground": "Playground",
     "webhooks": "Webhooks",
-    "storage": "Storage"
+    "storage": "Storage",
+    "events": "Event log",
+    "telephony": "Telephony & agents",
+    "sip": "Telephony",
+    "agents": "Agents",
+    "settings": "Project settings"
   },
   "top": {
     "project": "Project",
@@ -72,7 +77,8 @@
     "unknownError": "Something went wrong.",
     "dismiss": "Dismiss",
     "loadMore": "Load more",
-    "dot": " · "
+    "dot": " · ",
+    "none": "—"
   },
   "time": {
     "never": "—"
@@ -389,6 +395,33 @@
       "slug": "Slug",
       "prefix": "Room prefix",
       "connection": "Connection"
+    },
+    "telemetry": {
+      "title": "Telemetry export",
+      "enabled": "Export LiveKit data to an OpenTelemetry Collector",
+      "endpoint": "OTLP/HTTP endpoint",
+      "endpointHint": "For example http://otel-collector:4318",
+      "headersRef": "Headers Secret name",
+      "headersRefHint": "Name of a Secret holding key=value pairs. The value is never stored here.",
+      "traceLink": "Trace link template",
+      "traceLinkHint": "A URL containing the text traceId in braces, used by Open trace",
+      "signalsLabel": "Signals",
+      "signals": {
+        "traces": "Traces",
+        "logs": "Logs",
+        "metrics": "Metrics",
+        "audit": "Audit log"
+      },
+      "test": "Send test",
+      "testOk": "Test sent. Trace ID: {id}",
+      "status": "Export status",
+      "stream": "Stream",
+      "lastSuccess": "Last success",
+      "lag": "Lag",
+      "lagValue": "{s} s",
+      "failures": "Failures",
+      "healthy": "OK",
+      "failuresValue": "{n} · {error}"
     }
   },
   "media": {
@@ -412,7 +445,9 @@
       "room": "Room",
       "status": "Status",
       "started": "Started",
-      "outputs": "Outputs"
+      "outputs": "Outputs",
+      "duration": "Duration",
+      "startedBy": "Started by"
     },
     "types": {
       "room_composite": "Room composite",
@@ -477,7 +512,9 @@
     "saveAsPreset": "Save as preset (optional)",
     "saveAsPresetHint": "Saves type, options and target. Stream URLs are not saved because they contain keys.",
     "presets": "Presets",
-    "deletePreset": "Delete preset {name}"
+    "deletePreset": "Delete preset {name}",
+    "retry": "Retry with same settings",
+    "outsideConsole": "Outside the Console"
   },
   "recordings": {
     "title": "Recordings",
@@ -503,7 +540,8 @@
     "player": "Recording",
     "deleteTitle": "Delete this recording?",
     "deleteBody": "The file is deleted from storage. This cannot be undone.",
-    "deleted": "Recording deleted"
+    "deleted": "Recording deleted",
+    "expiresIn": "{days, plural, =0 {Expires today} one {Expires in # day} other {Expires in # days}}"
   },
   "ingress": {
     "title": "Ingress",
@@ -596,7 +634,9 @@
     "token": "Token",
     "serverUrl": "Server URL",
     "expires": "Expires {at}",
-    "fieldInvalid": "Required or not valid."
+    "fieldInvalid": "Required or not valid.",
+    "decoded": "Decoded token",
+    "openPlayground": "Open the room in Playground"
   },
   "playground": {
     "title": "Playground",
@@ -648,5 +688,270 @@
     "pending": "Pending",
     "view": "View",
     "payload": "Payload"
+  },
+  "ops": {
+    "fieldInvalid": "Check this field."
+  },
+  "palette": {
+    "open": "Search…",
+    "title": "Command palette",
+    "placeholder": "Go to a page, a room, or search a person…",
+    "results": "Results",
+    "empty": "Nothing matches.",
+    "rooms": "Live rooms",
+    "projects": "Projects",
+    "search": "Search",
+    "switchTo": "Switch to {name}",
+    "whereIs": "Where is “{q}”?",
+    "sessions": "Sessions of “{q}”",
+    "shortcut": "⌘K"
+  },
+  "sip": {
+    "title": "Telephony",
+    "create": "Create",
+    "delete": "Delete",
+    "agentOptional": "Agent (optional)",
+    "e164Hint": "International format, e.g. +201001234567",
+    "listHint": "One per line or comma-separated",
+    "tabs": {
+      "calls": "Calls",
+      "trunks": "Trunks",
+      "rules": "Dispatch rules",
+      "test": "Test call"
+    },
+    "direction": {
+      "inbound": "Inbound",
+      "outbound": "Outbound"
+    },
+    "calls": {
+      "live": "Live",
+      "ended": "History",
+      "new": "New outbound call",
+      "dial": "Call",
+      "empty": "No calls",
+      "direction": "Direction",
+      "from": "From",
+      "to": "To",
+      "room": "Room",
+      "status": "Status",
+      "started": "Started",
+      "active": "In call",
+      "trunk": "Outbound trunk",
+      "number": "Number to call",
+      "waitAnswer": "Wait until answered",
+      "noOutbound": "Create an outbound trunk first."
+    },
+    "transfer": {
+      "action": "Transfer",
+      "title": "Transfer call",
+      "to": "Transfer to",
+      "hint": "tel:+20… or sip:user@host"
+    },
+    "trunks": {
+      "newInbound": "New inbound trunk",
+      "newOutbound": "New outbound trunk",
+      "empty": "No trunks",
+      "emptyBody": "An inbound trunk receives calls; an outbound trunk places them.",
+      "name": "Name",
+      "id": "Trunk ID",
+      "numbers": "Numbers",
+      "anyNumber": "Any number",
+      "auth": "Credentials",
+      "authSet": "Set (hidden)",
+      "authNone": "None",
+      "address": "Provider address",
+      "addressHint": "host or host:port",
+      "transport": "Transport",
+      "allowed": "Allowed IP addresses",
+      "username": "Username",
+      "password": "Password",
+      "writeOnly": "Write-only: never shown again",
+      "deleteTitle": "Delete trunk?",
+      "deleteBody": "Calls through this trunk stop immediately."
+    },
+    "rules": {
+      "new": "New dispatch rule",
+      "empty": "No dispatch rules",
+      "type": "Type",
+      "target": "Room / prefix",
+      "agent": "Agent",
+      "id": "Rule ID",
+      "trunk": "Inbound trunk",
+      "suffix": "Room name prefix",
+      "suffixHint": "Added after the project prefix, e.g. call-",
+      "pin": "PIN (optional)",
+      "hideNumber": "Hide the caller's number in the room",
+      "prefixNote": "Rooms always start with this project's prefix: a rule cannot send calls to another project.",
+      "types": {
+        "individual": "A room per caller",
+        "direct": "One fixed room",
+        "callee": "A room per dialled number",
+        "unknown": "Other"
+      }
+    },
+    "test": {
+      "intro": "Checks this project's trunk and rule for the number, then waits for you to call it and follows the call.",
+      "number": "Number you will call",
+      "start": "Start test",
+      "steps": "Test steps",
+      "pending": "Waiting",
+      "noPermission": "You need permission to place calls.",
+      "step": {
+        "trunk": "Trunk",
+        "rule": "Dispatch rule",
+        "room": "Room",
+        "participant": "Caller joined",
+        "agent": "Agent joined",
+        "audio": "Audio"
+      },
+      "status": {
+        "ok": "OK",
+        "fail": "Failed",
+        "skip": "Skipped",
+        "wait": "Waiting"
+      }
+    }
+  },
+  "agents": {
+    "title": "Agents",
+    "tabs": {
+      "active": "In rooms now",
+      "dispatches": "Dispatches",
+      "definitions": "Known agents"
+    },
+    "name": "Agent name",
+    "room": "Room",
+    "identity": "Identity",
+    "since": "Since",
+    "jobs": "Jobs",
+    "dispatch": "Dispatch agent",
+    "cancelDispatch": "Cancel",
+    "metadata": "Metadata",
+    "metadataHint": "Optional JSON passed to the agent",
+    "activeEmpty": "No agents in rooms",
+    "activeEmptyBody": "Agents appear here while they are in a room of this project.",
+    "dispatchesEmpty": "No dispatches",
+    "definitionsEmpty": "No known agents",
+    "definitionsEmptyBody": "Add the agents your team runs to watch their health.",
+    "addDefinition": "Add agent",
+    "description": "Description",
+    "health": "Health",
+    "healthUrl": "Health URL",
+    "healthUrlHint": "Checked every minute; 2xx means healthy",
+    "healthy": "Healthy",
+    "unhealthy": "Unhealthy",
+    "healthUnknown": "Not checked yet",
+    "noHealthUrl": "No health URL"
+  },
+  "events": {
+    "title": "Event log",
+    "type": "Event type",
+    "range": "Time range",
+    "agg": "Aggregation",
+    "aggField": "Field",
+    "filters": "Filters",
+    "field": "Field",
+    "op": "Condition",
+    "value": "Value",
+    "addFilter": "Add filter",
+    "removeFilter": "Remove filter",
+    "groupBy": "Group by",
+    "groupByN": "Group by, level {n}",
+    "run": "Run",
+    "views": "Saved views",
+    "pickView": "Open a saved view…",
+    "viewName": "View name",
+    "saveView": "Save view",
+    "deleteView": "Delete view {name}",
+    "follow": "Follow",
+    "followHint": "A room name, or @identity",
+    "startFollow": "Follow",
+    "stopFollow": "Stop following",
+    "groups": "Groups",
+    "count": "Events",
+    "took": "Took {ms} ms",
+    "empty": "No events in this range",
+    "list": "Events",
+    "time": "Time",
+    "room": "Room",
+    "identity": "Identity",
+    "kind": "Kind",
+    "status": "Status",
+    "duration": "Duration",
+    "detail": "Event detail",
+    "openTrace": "Open trace",
+    "exportCsv": "CSV",
+    "exportJson": "JSON",
+    "types": {
+      "room_session": "Room sessions",
+      "participant_session": "Participant sessions",
+      "agent_session": "Agent sessions",
+      "egress_job": "Egress jobs",
+      "ingress_session": "Ingress sessions",
+      "sip_call": "SIP calls",
+      "console_request": "Console requests",
+      "console_job": "Console jobs"
+    },
+    "ranges": {
+      "1h": "Last hour",
+      "24h": "Last 24 hours",
+      "7d": "Last 7 days",
+      "30d": "Last 30 days"
+    },
+    "aggs": {
+      "count": "Count",
+      "count_distinct": "Count distinct",
+      "avg": "Average",
+      "p50": "Median (p50)",
+      "p95": "p95",
+      "max": "Maximum",
+      "sum": "Sum"
+    },
+    "ops": {
+      "eq": "equals",
+      "neq": "is not",
+      "in": "is one of",
+      "contains": "contains",
+      "gt": "greater than",
+      "lt": "less than",
+      "exists": "exists"
+    }
+  },
+  "settings": {
+    "title": "Project settings",
+    "save": "Save",
+    "saved": "Saved",
+    "retention": "Retention",
+    "recordingsDays": "Keep recordings (days)",
+    "wideEventsDays": "Keep event log (days)",
+    "tokens": "Tokens",
+    "maxTtl": "Longest token lifetime (seconds)",
+    "maxTtlHint": "Tokens created in the Console cannot live longer.",
+    "recording": "Recording",
+    "autoRecord": "Record every room automatically",
+    "autoRecordHint": "Off by default. When on, each new room is recorded to the target below.",
+    "target": "Storage target",
+    "preset": "Preset (optional)",
+    "defaults": "Defaults for members",
+    "language": "Language",
+    "theme": "Theme",
+    "userChoice": "Each user chooses",
+    "telemetry": "Telemetry export (OpenTelemetry)",
+    "telemetryEnabled": "Export this project's LiveKit data",
+    "pii": "Personal data",
+    "piiModes": {
+      "hashed": "Hashed (default)",
+      "full": "Full",
+      "none": "Removed"
+    },
+    "piiHint": {
+      "hashed": "Identities are hashed per project; phone numbers keep the last 4 digits; names are removed.",
+      "full": "Identities, names and numbers are exported as they are.",
+      "none": "Identities, names and numbers are removed."
+    },
+    "reexportFrom": "Re-export from",
+    "reexportHint": "Sends this project's data again from that time.",
+    "reexport": "Re-export",
+    "reexportQueued": "Re-export started"
   }
 }

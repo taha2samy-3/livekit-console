@@ -411,6 +411,48 @@ export class EgressService {
     );
   }
 
+  async updatePreset(
+    actor: Actor,
+    p: ProjectContext,
+    id: string,
+    raw: EgressPresetInput,
+  ): Promise<EgressPresetDto> {
+    await assertPermission(this.d.audit, actor, p.id, 'egress:write', 'egress.preset.update', {
+      type: 'preset',
+      id,
+    });
+    const input = egressPresetInputSchema.parse(raw);
+    if (input.output.storageTargetId)
+      await this.d.storage.get(actor, p, input.output.storageTargetId);
+    const stored = { ...input.options, output: input.output };
+    return audited(
+      this.d.audit,
+      {
+        actor,
+        projectId: p.id,
+        action: 'egress.preset.update',
+        target: { type: 'preset', id },
+        details: { ...input },
+      },
+      async () => {
+        try {
+          const res = await scoped(this.d.db, this.scope(actor, p), (tx) =>
+            tx.execute<PresetRow>(sql`
+              UPDATE egress_presets SET name = ${input.name}, type = ${input.type},
+                options = ${JSON.stringify(stored)}::jsonb
+              WHERE project_id = ${p.id} AND id = ${id}::uuid RETURNING *`),
+          );
+          if (!res.rows[0]) throw notFound('Preset');
+          return presetDto(res.rows[0]);
+        } catch (err) {
+          if (isDuplicate(err))
+            throw new ServiceError('conflict', 'Conflict', 'A preset with this name exists');
+          throw err;
+        }
+      },
+    );
+  }
+
   async deletePreset(actor: Actor, p: ProjectContext, id: string): Promise<void> {
     await assertPermission(this.d.audit, actor, p.id, 'egress:write', 'egress.preset.delete', {
       type: 'preset',

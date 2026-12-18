@@ -156,3 +156,77 @@
 - `data` = DTO مختصر (من غير prefix).
 - **Heartbeat** كل 15 ثانية (`: ping`)، و `Last-Event-ID` للـ reconnect (من الـ DB، آخر 5 دقايق).
 - الـ frontend: مع كل حدث بيعمل invalidate للـ TanStack Query المناسبة.
+
+## 4. الـ routes المنفّذة في Phase 2 (المرجع الفعلي)
+
+> الجدول ده متولّد من `apps/server/src/http/permission-matrix.test.ts` (اختبار بيفشل لو route اتزوّد من غير ما يتسجل هنا في الـ matrix). الـ prefix ‏`/api/v1`. لو في اختلاف عن §2 فوق، **الجدول ده هو الصح** والفرق متسجل في [CHANGELOG.md](CHANGELOG.md).
+
+| Method | Path | Permission |
+|---|---|---|
+| GET | `/projects/:project/storage-targets` | `egress:read` |
+| POST | `/projects/:project/storage-targets` | `project:settings` |
+| DELETE | `/projects/:project/storage-targets/:id` | `project:settings` |
+| POST | `/projects/:project/storage-targets/:id/test` | `project:settings` |
+| GET | `/projects/:project/egress` | `egress:read` |
+| POST | `/projects/:project/egress` | `egress:write` |
+| POST | `/projects/:project/egress/:id/stop` | `egress:write` |
+| PATCH | `/projects/:project/egress/:id/layout` | `egress:write` |
+| PATCH | `/projects/:project/egress/:id/stream` | `egress:write` |
+| GET | `/projects/:project/egress-presets` | `egress:read` |
+| POST | `/projects/:project/egress-presets` | `egress:write` |
+| DELETE | `/projects/:project/egress-presets/:id` | `egress:write` |
+| GET | `/projects/:project/recordings` | `recordings:read` |
+| POST | `/projects/:project/recordings/:id/url` | `recordings:read` |
+| PATCH | `/projects/:project/recordings/:id` | `project:settings` |
+| DELETE | `/projects/:project/recordings/:id` | `recordings:delete` |
+| GET | `/projects/:project/ingress` | `ingress:read` |
+| POST | `/projects/:project/ingress` | `ingress:write` |
+| DELETE | `/projects/:project/ingress/:id` | `ingress:write` |
+| POST | `/projects/:project/ingress/:id/rotate-key` | `ingress:write` |
+| POST | `/projects/:project/tokens` | `tokens:create` |
+| POST | `/projects/:project/playground/token` | `tokens:create` |
+| GET | `/projects/:project/webhooks/events` | `webhooks:read` |
+| GET | `/projects/:project/webhooks/events/:id` | `webhooks:read` |
+| GET | `/projects/:project/webhooks/status` | `webhooks:read` |
+| POST | `/projects/:project/webhooks/test` | `webhooks:read` |
+| PUT | `/projects/:project/storage-targets/:id` | `project:settings` |
+| PUT | `/projects/:project/egress-presets/:id` | `egress:write` |
+| GET | `/projects/:project/sip/trunks` | `sip:read` |
+| POST | `/projects/:project/sip/trunks/inbound` | `sip:write` |
+| POST | `/projects/:project/sip/trunks/outbound` | `sip:write` |
+| DELETE | `/projects/:project/sip/trunks/:id` | `sip:write` |
+| GET | `/projects/:project/sip/rules` | `sip:read` |
+| POST | `/projects/:project/sip/rules` | `sip:write` |
+| DELETE | `/projects/:project/sip/rules/:id` | `sip:write` |
+| GET | `/projects/:project/sip/calls` | `sip:read` |
+| POST | `/projects/:project/sip/calls` | `sip:call` |
+| POST | `/projects/:project/sip/transfer` | `sip:call` |
+| POST | `/projects/:project/sip/test-call` | `sip:call` |
+| GET | `/projects/:project/agents/active` | `agents:read` |
+| GET | `/projects/:project/agents/dispatches` | `agents:read` |
+| POST | `/projects/:project/agents/dispatches` | `agents:dispatch` |
+| DELETE | `/projects/:project/agents/dispatches/:id` | `agents:dispatch` |
+| GET | `/projects/:project/agents/definitions` | `agents:read` |
+| POST | `/projects/:project/agents/definitions` | `project:settings` |
+| DELETE | `/projects/:project/agents/definitions/:id` | `project:settings` |
+| POST | `/projects/:project/wide-events/query` | `events:read` |
+| GET | `/projects/:project/wide-events/tail` | `events:read` |
+| GET | `/projects/:project/wide-events/:id` | `events:read` |
+| GET | `/projects/:project/saved-views` | `events:read` |
+| POST | `/projects/:project/saved-views` | `events:read` |
+| DELETE | `/projects/:project/saved-views/:id` | `events:read` |
+| GET | `/projects/:project/settings` | `project:settings` |
+| PUT | `/projects/:project/settings` | `project:settings` |
+| GET | `/projects/:project/telemetry` | `telemetry:settings` |
+| PUT | `/projects/:project/telemetry` | `telemetry:settings` |
+| POST | `/projects/:project/telemetry/reexport` | `telemetry:settings` |
+| GET | `/platform/telemetry` | `platform:admin` |
+| PUT | `/platform/telemetry` | `platform:admin` |
+| GET | `/platform/telemetry/status` | `platform:admin` |
+| POST | `/platform/telemetry/test` | `platform:admin` |
+| GET | `/telemetry/trace-link` | `authenticated` |
+
+ملاحظات:
+- `POST /projects/{p}/egress` بيقبل header ‏`Idempotency-Key` (IMP-056).
+- `POST /projects/{p}/sip/test-call` بيرد بـ SSE (`event: step`، و `done`، و `error`) على نفس الطلب، لأن `EventSource` مبيعملش POST (IMP-052).
+- `wide-events/query` لأنواع `console.*` محتاج كمان `audit:read` (IMP-039).

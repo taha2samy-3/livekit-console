@@ -1,0 +1,164 @@
+# Release (IMP-058): pushing a tag vX.Y.Z runs the whole CI suite, then publishes
+#   - container images  ghcr.io/<owner>/livekit-console-server and -web  (X.Y.Z, X.Y, latest)
+#     for linux/amd64 and linux/arm64, with SBOM and provenance attestations
+#   - the Helm chart    oci://ghcr.io/<owner>/charts/livekit-console  (version X.Y.Z)
+#   - a GitHub Release  with the packaged chart and generated notes
+# Nothing is published if any CI job fails. Pre-releases: vX.Y.Z-rc.N (no `latest` tag).
+name: Release
+
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+', 'v[0-9]+.[0-9]+.[0-9]+-*']
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    name: Full CI
+    uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
+
+  version:
+    name: Version
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      prerelease: ${{ steps.v.outputs.prerelease }}
+      owner: ${{ steps.v.outputs.owner }}
+    steps:
+      - id: v
+        run: |
+          v="${GITHUB_REF_NAME#v}"
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          [[ "$v" == *-* ]] && echo "prerelease=true" >> "$GITHUB_OUTPUT" || echo "prerelease=false" >> "$GITHUB_OUTPUT"
+          echo "owner=${GITHUB_REPOSITORY_OWNER,,}" >> "$GITHUB_OUTPUT"
+
+  images:
+    name: Image ${{ matrix.image }}
+    needs: [ci, version]
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    strategy:
+      matrix:
+        image: [server, web]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ needs.version.outputs.owner }}/livekit-console-${{ matrix.image }}
+          tags: |
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}},enable=${{ needs.version.outputs.prerelease == 'false' }}
+            type=raw,value=latest,enable=${{ needs.version.outputs.prerelease == 'false' }}
+          labels: |
+            org.opencontainers.image.title=livekit-console-${{ matrix.image }}
+            org.opencontainers.image.version=${{ needs.version.outputs.version }}
+      - id: build
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: deploy/docker/${{ matrix.image }}.Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          build-args: VERSION=${{ needs.version.outputs.version }}
+          sbom: true
+          provenance: mode=max
+          cache-from: type=gha,scope=${{ matrix.image }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.image }}
+      - uses: actions/attest-build-provenance@v2
+        with:
+          subject-name: ghcr.io/${{ needs.version.outputs.owner }}/livekit-console-${{ matrix.image }}
+          subject-digest: ${{ steps.build.outputs.digest }}
+          push-to-registry: true
+
+  chart:
+    name: Helm chart
+    needs: [ci, version, images]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      file: ${{ steps.pkg.outputs.file }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: azure/setup-helm@v4
+      - name: Set chart and app version from the tag
+        run: |
+          v="${{ needs.version.outputs.version }}"
+          sed -i "s/^version: .*/version: $v/; s/^appVersion: .*/appVersion: '$v'/" deploy/helm/livekit-console/Chart.yaml
+          cat deploy/helm/livekit-console/Chart.yaml
+      - name: Lint and render with the released images
+        run: |
+          helm lint deploy/helm/livekit-console
+          helm template t deploy/helm/livekit-console | grep -q "livekit-console-server:${{ needs.version.outputs.version }}"
+      - id: pkg
+        run: |
+          helm package deploy/helm/livekit-console -d dist
+          echo "file=$(ls dist/*.tgz)" >> "$GITHUB_OUTPUT"
+      - name: Push to GHCR (OCI)
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | helm registry login ghcr.io -u "${{ github.actor }}" --password-stdin
+          helm push dist/*.tgz "oci://ghcr.io/${{ needs.version.outputs.owner }}/charts"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: chart
+          path: dist/*.tgz
+
+  github-release:
+    name: GitHub Release
+    needs: [version, images, chart]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v4
+        with:
+          name: chart
+          path: dist
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          v="${{ needs.version.outputs.version }}"
+          o="${{ needs.version.outputs.owner }}"
+          cat > notes.md <<EOF
+          ## Install
+
+          \`\`\`sh
+          helm install console oci://ghcr.io/$o/charts/livekit-console --version $v -f values.yaml
+          \`\`\`
+
+          Images:
+          - \`ghcr.io/$o/livekit-console-server:$v\`
+          - \`ghcr.io/$o/livekit-console-web:$v\`
+
+          Upgrade notes: migrations run as a Helm hook before the new pods start (doc/11). Decisions
+          in this release are listed in doc/CHANGELOG.md.
+          EOF
+          flags=(--generate-notes --notes-file notes.md --title "v$v")
+          [[ "${{ needs.version.outputs.prerelease }}" == "true" ]] && flags+=(--prerelease)
+          gh release create "$GITHUB_REF_NAME" dist/*.tgz "${flags[@]}"

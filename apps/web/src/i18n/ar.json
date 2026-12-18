@@ -25,7 +25,12 @@
     "tokens": "Tokens",
     "playground": "Playground",
     "webhooks": "Webhooks",
-    "storage": "التخزين"
+    "storage": "التخزين",
+    "events": "سجل الأحداث",
+    "telephony": "الاتصالات والـ agents",
+    "sip": "الاتصالات",
+    "agents": "الـ Agents",
+    "settings": "إعدادات المشروع"
   },
   "top": {
     "project": "المشروع",
@@ -72,7 +77,8 @@
     "unknownError": "حصلت مشكلة.",
     "dismiss": "إخفاء",
     "loadMore": "عرض المزيد",
-    "dot": " · "
+    "dot": " · ",
+    "none": "—"
   },
   "time": {
     "never": "—"
@@ -389,6 +395,33 @@
       "slug": "المعرّف",
       "prefix": "بادئة الغرف",
       "connection": "الاتصال"
+    },
+    "telemetry": {
+      "title": "تصدير الـ Telemetry",
+      "enabled": "صدّر بيانات LiveKit لـ OpenTelemetry Collector",
+      "endpoint": "عنوان OTLP/HTTP",
+      "endpointHint": "مثلاً http://otel-collector:4318",
+      "headersRef": "اسم الـ Secret بتاع الـ headers",
+      "headersRefHint": "اسم Secret فيه key=value. القيمة نفسها مش بتتخزن هنا.",
+      "traceLink": "قالب رابط الـ trace",
+      "traceLinkHint": "رابط فيه كلمة traceId بين أقواس معقوفة، وبيستخدمه زرار افتح الـ trace",
+      "signalsLabel": "الإشارات",
+      "signals": {
+        "traces": "Traces",
+        "logs": "Logs",
+        "metrics": "Metrics",
+        "audit": "سجل المراجعة"
+      },
+      "test": "ابعت تجربة",
+      "testOk": "اتبعتت التجربة. Trace ID: {id}",
+      "status": "حالة التصدير",
+      "stream": "المصدر",
+      "lastSuccess": "آخر نجاح",
+      "lag": "التأخير",
+      "lagValue": "{s} ث",
+      "failures": "الأخطاء",
+      "healthy": "تمام",
+      "failuresValue": "{n} · {error}"
     }
   },
   "media": {
@@ -412,7 +445,9 @@
       "room": "الـ Room",
       "status": "الحالة",
       "started": "بدأ",
-      "outputs": "المخرجات"
+      "outputs": "المخرجات",
+      "duration": "المدة",
+      "startedBy": "بدأه"
     },
     "types": {
       "room_composite": "الـ room كاملة",
@@ -477,7 +512,9 @@
     "saveAsPreset": "احفظه preset (اختياري)",
     "saveAsPresetHint": "بيحفظ النوع والإعدادات ومكان التسجيل. روابط البث مش بتتحفظ علشان فيها keys.",
     "presets": "الـ Presets",
-    "deletePreset": "امسح الـ preset {name}"
+    "deletePreset": "امسح الـ preset {name}",
+    "retry": "أعد بنفس الإعدادات",
+    "outsideConsole": "من بره الـ Console"
   },
   "recordings": {
     "title": "التسجيلات",
@@ -503,7 +540,8 @@
     "player": "التسجيل",
     "deleteTitle": "تمسح التسجيل ده؟",
     "deleteBody": "الملف هيتمسح من التخزين. مفيش رجوع.",
-    "deleted": "التسجيل اتمسح"
+    "deleted": "التسجيل اتمسح",
+    "expiresIn": "{days, plural, =0 {بينتهي النهارده} one {بينتهي بعد يوم} two {بينتهي بعد يومين} few {بينتهي بعد # أيام} many {بينتهي بعد # يوم} other {بينتهي بعد # يوم}}"
   },
   "ingress": {
     "title": "Ingress",
@@ -596,7 +634,9 @@
     "token": "الـ Token",
     "serverUrl": "رابط السيرفر",
     "expires": "بينتهي {at}",
-    "fieldInvalid": "مطلوب أو مش صحيح."
+    "fieldInvalid": "مطلوب أو مش صحيح.",
+    "decoded": "محتوى الـ token",
+    "openPlayground": "افتح الغرفة في الـ Playground"
   },
   "playground": {
     "title": "Playground",
@@ -648,5 +688,270 @@
     "pending": "مستني",
     "view": "اعرض",
     "payload": "الـ Payload"
+  },
+  "ops": {
+    "fieldInvalid": "راجع الحقل ده."
+  },
+  "palette": {
+    "open": "بحث…",
+    "title": "لوحة الأوامر",
+    "placeholder": "روح لصفحة أو غرفة، أو دوّر على شخص…",
+    "results": "النتايج",
+    "empty": "مفيش نتايج.",
+    "rooms": "الغرف الشغالة",
+    "projects": "المشاريع",
+    "search": "بحث",
+    "switchTo": "انقل لـ {name}",
+    "whereIs": "فين “{q}”؟",
+    "sessions": "جلسات “{q}”",
+    "shortcut": "⌘K"
+  },
+  "sip": {
+    "title": "الاتصالات",
+    "create": "إنشاء",
+    "delete": "مسح",
+    "agentOptional": "Agent (اختياري)",
+    "e164Hint": "بالصيغة الدولية، مثلاً ‎+201001234567",
+    "listHint": "واحد في كل سطر أو مفصولين بفاصلة",
+    "tabs": {
+      "calls": "المكالمات",
+      "trunks": "الـ Trunks",
+      "rules": "قواعد التوجيه",
+      "test": "مكالمة تجريبية"
+    },
+    "direction": {
+      "inbound": "واردة",
+      "outbound": "صادرة"
+    },
+    "calls": {
+      "live": "شغالة",
+      "ended": "السجل",
+      "new": "مكالمة صادرة جديدة",
+      "dial": "اتصل",
+      "empty": "مفيش مكالمات",
+      "direction": "الاتجاه",
+      "from": "من",
+      "to": "إلى",
+      "room": "الغرفة",
+      "status": "الحالة",
+      "started": "بدأت",
+      "active": "في مكالمة",
+      "trunk": "الـ Trunk الصادر",
+      "number": "الرقم",
+      "waitAnswer": "استنى لحد ما يرد",
+      "noOutbound": "اعمل outbound trunk الأول."
+    },
+    "transfer": {
+      "action": "تحويل",
+      "title": "تحويل المكالمة",
+      "to": "حوّل إلى",
+      "hint": "tel:+20… أو sip:user@host"
+    },
+    "trunks": {
+      "newInbound": "Inbound trunk جديد",
+      "newOutbound": "Outbound trunk جديد",
+      "empty": "مفيش trunks",
+      "emptyBody": "الـ inbound trunk بيستقبل المكالمات، والـ outbound بيعملها.",
+      "name": "الاسم",
+      "id": "رقم الـ Trunk",
+      "numbers": "الأرقام",
+      "anyNumber": "أي رقم",
+      "auth": "بيانات الدخول",
+      "authSet": "متسجلة (مخفية)",
+      "authNone": "مفيش",
+      "address": "عنوان المزوّد",
+      "addressHint": "host أو host:port",
+      "transport": "البروتوكول",
+      "allowed": "عناوين IP المسموحة",
+      "username": "اسم المستخدم",
+      "password": "كلمة السر",
+      "writeOnly": "بتتكتب بس: مش هتظهر تاني",
+      "deleteTitle": "تمسح الـ Trunk؟",
+      "deleteBody": "المكالمات اللي بتعدي عليه هتقف فورًا."
+    },
+    "rules": {
+      "new": "قاعدة توجيه جديدة",
+      "empty": "مفيش قواعد توجيه",
+      "type": "النوع",
+      "target": "الغرفة / البادئة",
+      "agent": "Agent",
+      "id": "رقم القاعدة",
+      "trunk": "الـ Inbound trunk",
+      "suffix": "بداية اسم الغرفة",
+      "suffixHint": "بتتحط بعد بادئة المشروع، مثلاً call-",
+      "pin": "PIN (اختياري)",
+      "hideNumber": "اخفي رقم المتصل جوه الغرفة",
+      "prefixNote": "الغرف دايمًا بتبدأ ببادئة المشروع ده: القاعدة مش ممكن توديّ مكالمات لمشروع تاني.",
+      "types": {
+        "individual": "غرفة لكل متصل",
+        "direct": "غرفة واحدة ثابتة",
+        "callee": "غرفة لكل رقم مطلوب",
+        "unknown": "تاني"
+      }
+    },
+    "test": {
+      "intro": "بيتأكد من الـ trunk والقاعدة بتوع الرقم في المشروع ده، وبعدين بيستناك تتصل ويتابع المكالمة.",
+      "number": "الرقم اللي هتتصل بيه",
+      "start": "ابدأ التجربة",
+      "steps": "خطوات التجربة",
+      "pending": "مستني",
+      "noPermission": "محتاج صلاحية عمل مكالمات.",
+      "step": {
+        "trunk": "الـ Trunk",
+        "rule": "قاعدة التوجيه",
+        "room": "الغرفة",
+        "participant": "المتصل دخل",
+        "agent": "الـ Agent دخل",
+        "audio": "الصوت"
+      },
+      "status": {
+        "ok": "تمام",
+        "fail": "فشل",
+        "skip": "اتخطّى",
+        "wait": "مستني"
+      }
+    }
+  },
+  "agents": {
+    "title": "الـ Agents",
+    "tabs": {
+      "active": "في الغرف دلوقتي",
+      "dispatches": "الـ Dispatches",
+      "definitions": "الـ Agents المعروفين"
+    },
+    "name": "اسم الـ Agent",
+    "room": "الغرفة",
+    "identity": "الهوية",
+    "since": "من",
+    "jobs": "المهام",
+    "dispatch": "ابعت Agent",
+    "cancelDispatch": "إلغاء",
+    "metadata": "Metadata",
+    "metadataHint": "JSON اختياري بيوصل للـ agent",
+    "activeEmpty": "مفيش agents في الغرف",
+    "activeEmptyBody": "الـ agents بيظهروا هنا وهم جوه غرفة من غرف المشروع.",
+    "dispatchesEmpty": "مفيش dispatches",
+    "definitionsEmpty": "مفيش agents معروفين",
+    "definitionsEmptyBody": "ضيف الـ agents اللي فريقك بيشغّلهم علشان تتابع حالتهم.",
+    "addDefinition": "إضافة Agent",
+    "description": "الوصف",
+    "health": "الحالة",
+    "healthUrl": "رابط الـ Health",
+    "healthUrlHint": "بيتشيك كل دقيقة، و 2xx معناها سليم",
+    "healthy": "سليم",
+    "unhealthy": "فيه مشكلة",
+    "healthUnknown": "لسه متشيكش",
+    "noHealthUrl": "مفيش رابط Health"
+  },
+  "events": {
+    "title": "سجل الأحداث",
+    "type": "نوع الحدث",
+    "range": "الفترة",
+    "agg": "التجميع",
+    "aggField": "الحقل",
+    "filters": "الفلاتر",
+    "field": "الحقل",
+    "op": "الشرط",
+    "value": "القيمة",
+    "addFilter": "إضافة فلتر",
+    "removeFilter": "شيل الفلتر",
+    "groupBy": "قسّم حسب",
+    "groupByN": "قسّم حسب، مستوى {n}",
+    "run": "تشغيل",
+    "views": "العروض المحفوظة",
+    "pickView": "افتح عرض محفوظ…",
+    "viewName": "اسم العرض",
+    "saveView": "احفظ العرض",
+    "deleteView": "امسح العرض {name}",
+    "follow": "متابعة",
+    "followHint": "اسم غرفة، أو ‎@identity",
+    "startFollow": "تابع",
+    "stopFollow": "وقف المتابعة",
+    "groups": "المجموعات",
+    "count": "الأحداث",
+    "took": "خد {ms} ms",
+    "empty": "مفيش أحداث في الفترة دي",
+    "list": "الأحداث",
+    "time": "الوقت",
+    "room": "الغرفة",
+    "identity": "الهوية",
+    "kind": "النوع",
+    "status": "الحالة",
+    "duration": "المدة",
+    "detail": "تفاصيل الحدث",
+    "openTrace": "افتح الـ trace",
+    "exportCsv": "CSV",
+    "exportJson": "JSON",
+    "types": {
+      "room_session": "جلسات الغرف",
+      "participant_session": "جلسات المشاركين",
+      "agent_session": "جلسات الـ Agents",
+      "egress_job": "مهام الـ Egress",
+      "ingress_session": "جلسات الـ Ingress",
+      "sip_call": "مكالمات SIP",
+      "console_request": "طلبات الـ Console",
+      "console_job": "مهام الـ Console"
+    },
+    "ranges": {
+      "1h": "آخر ساعة",
+      "24h": "آخر 24 ساعة",
+      "7d": "آخر 7 أيام",
+      "30d": "آخر 30 يوم"
+    },
+    "aggs": {
+      "count": "العدد",
+      "count_distinct": "العدد بدون تكرار",
+      "avg": "المتوسط",
+      "p50": "الوسيط (p50)",
+      "p95": "p95",
+      "max": "الأكبر",
+      "sum": "المجموع"
+    },
+    "ops": {
+      "eq": "يساوي",
+      "neq": "مش",
+      "in": "واحد من",
+      "contains": "فيه",
+      "gt": "أكبر من",
+      "lt": "أصغر من",
+      "exists": "موجود"
+    }
+  },
+  "settings": {
+    "title": "إعدادات المشروع",
+    "save": "حفظ",
+    "saved": "اتحفظ",
+    "retention": "مدة الحفظ",
+    "recordingsDays": "احتفظ بالتسجيلات (أيام)",
+    "wideEventsDays": "احتفظ بسجل الأحداث (أيام)",
+    "tokens": "الـ Tokens",
+    "maxTtl": "أطول عمر للـ token (ثواني)",
+    "maxTtlHint": "الـ tokens اللي بتتعمل من الـ Console مش هتعيش أكتر من كده.",
+    "recording": "التسجيل",
+    "autoRecord": "سجّل كل غرفة تلقائيًا",
+    "autoRecordHint": "مقفول افتراضيًا. لو اتفتح، كل غرفة جديدة بتتسجل على المكان اللي تحت.",
+    "target": "مكان التخزين",
+    "preset": "Preset (اختياري)",
+    "defaults": "الافتراضي للأعضاء",
+    "language": "اللغة",
+    "theme": "الثيم",
+    "userChoice": "كل مستخدم يختار",
+    "telemetry": "تصدير الـ Telemetry ‏(OpenTelemetry)",
+    "telemetryEnabled": "صدّر بيانات LiveKit بتاعة المشروع ده",
+    "pii": "البيانات الشخصية",
+    "piiModes": {
+      "hashed": "Hashed (الافتراضي)",
+      "full": "كاملة",
+      "none": "محذوفة"
+    },
+    "piiHint": {
+      "hashed": "الهويات بتتعمل hash لكل مشروع، وأرقام التليفون بيفضل منها آخر 4 أرقام، والأسماء بتتشال.",
+      "full": "الهويات والأسماء والأرقام بتتصدّر زي ما هي.",
+      "none": "الهويات والأسماء والأرقام بتتشال."
+    },
+    "reexportFrom": "أعد التصدير من",
+    "reexportHint": "بيبعت بيانات المشروع تاني من الوقت ده.",
+    "reexport": "أعد التصدير",
+    "reexportQueued": "إعادة التصدير بدأت"
   }
 }

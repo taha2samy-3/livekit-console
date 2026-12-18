@@ -1,3 +1,4 @@
+import { PlatformTelemetrySection } from '../ops/SettingsPage';
 import { Link } from '@tanstack/react-router';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -214,6 +215,8 @@ export function PlatformPage() {
             </table>
           )}
         </section>
+
+        <PlatformTelemetrySection />
       </main>
     </div>
   );

@@ -38,6 +38,10 @@ const envSchema = z.object({
   CONNECTIONS_BOOTSTRAP: z.string().optional(),
   /** Directory of secret files (K8s Secret mount). A secret ref is looked up here, then in env. */
   SECRETS_DIR: z.string().optional(),
+  /** HMAC key for hashed PII in the OTel export (IMP-044). Falls back to SESSION_ENC_KEY. */
+  OTEL_PII_KEY: z.string().min(16).optional(),
+  /** `deployment.environment.name` on exported LiveKit telemetry. */
+  DEPLOYMENT_ENVIRONMENT: z.string().default('production'),
 
   MCP_ENABLED: bool.default(false),
   MCP_WRITE_ENABLED: bool.default(false),

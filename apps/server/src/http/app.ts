@@ -13,6 +13,8 @@ import { apiRoutes } from './routes/api.js';
 import { authRoutes, type AuthRouteDeps } from './routes/auth.js';
 import { eventRoutes, type EventRouteDeps } from './routes/events.js';
 import { mediaRoutes, type MediaDeps } from './routes/media.js';
+import { opsRoutes, type OpsDeps } from './routes/ops.js';
+import type { ConsoleEventWriter } from '../services/wideEvents.js';
 import type { SessionStore } from '../auth/sessions.js';
 import type { ProjectRegistry } from '../services/projects.js';
 import type { RoomService } from '../services/rooms.js';
@@ -39,6 +41,10 @@ export type AppDeps = {
   events?: Omit<EventRouteDeps, 'registry'>;
   /** Phase 2 media routes (egress, recordings, ingress, tokens, webhooks viewer). */
   media?: MediaDeps;
+  /** Phase 2 operations routes (SIP, agents, Event Log, settings, telemetry). */
+  ops?: OpsDeps;
+  /** `console.request` wide events (IMP-038); omitted in tests. */
+  consoleEvents?: ConsoleEventWriter;
   rateLimitPerMinute?: number;
 };
 
@@ -85,6 +91,28 @@ export async function buildApp(d: AppDeps): Promise<FastifyInstance> {
     });
     if (reply.statusCode >= 500) span.setStatus({ code: SpanStatusCode.ERROR });
     span.end();
+    if (d.consoleEvents && req.url.startsWith('/api/')) {
+      const slug = (req.params as { project?: string } | undefined)?.project;
+      const projectId = slug
+        ? ((await d.registry.all().catch(() => [])).find((p) => p.slug === slug)?.id ?? null)
+        : null;
+      const actor = req.actor;
+      d.consoleEvents.push({
+        type: 'console.request',
+        projectId,
+        start: new Date(Date.now() - (performance.now() - t0)),
+        end: new Date(),
+        status: String(reply.statusCode),
+        traceId: span.spanContext().traceId,
+        attrs: {
+          method: req.method,
+          route,
+          status_code: reply.statusCode,
+          request_id: req.id,
+          ...(actor ? { actor_sub: actor.sub, via: actor.via } : {}),
+        },
+      });
+    }
   });
   app.setNotFoundHandler((req, reply) =>
     reply.status(404).type('application/problem+json').send({
@@ -144,5 +172,6 @@ export async function buildApp(d: AppDeps): Promise<FastifyInstance> {
   });
   if (d.events) await eventRoutes(app, { ...d.events, registry: d.registry });
   if (d.media) await mediaRoutes(app, { ...d.media, registry: d.registry });
+  if (d.ops) await opsRoutes(app, { ...d.ops, registry: d.registry });
   return app;
 }

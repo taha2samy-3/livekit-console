@@ -20,6 +20,11 @@ import { IngressService } from '../services/ingress.js';
 import { TokenService } from '../services/tokens.js';
 import { WebhookViewerService } from '../services/webhookViewer.js';
 import type { MediaDeps } from './routes/media.js';
+import type { OpsDeps } from './routes/ops.js';
+import { SipService } from '../services/sip.js';
+import { AgentService } from '../services/agents.js';
+import { WideEventService } from '../services/wideEvents.js';
+import { SettingsService } from '../services/settings.js';
 import {
   FakeLiveKit,
   FakeRegistry,
@@ -49,6 +54,23 @@ function mediaDeps(audit: MemoryAudit): MediaDeps {
       { ingest: async () => ({ status: 'stored', eventId: 'x', projectId: null }) },
       audit,
     ),
+    db,
+  };
+}
+
+/** The platform pool, for telemetry settings: no rows. */
+const emptyPool = { query: async () => ({ rows: [], rowCount: 0 }) } as never;
+
+function opsDeps(audit: MemoryAudit): OpsDeps {
+  const livekit = new FakeLiveKit();
+  const db = fakeMediaDb();
+  return {
+    sip: new SipService(db, livekit, audit),
+    agents: new AgentService(db, livekit, audit),
+    wideEvents: new WideEventService(db, audit),
+    settings: new SettingsService(db, emptyPool, audit),
+    traceLink: async () => null,
+    testExport: async () => ({ traceId: '0'.repeat(32) }),
   };
 }
 
@@ -87,12 +109,47 @@ function bodyFor(method: string, url: string, role: Role = 'admin'): unknown {
   if (method === 'PATCH' && url.endsWith('/metadata')) return { metadata: '{}' };
   if (method === 'PATCH' && url.endsWith('/:identity')) return { name: 'x' };
   if (url.endsWith('/mute')) return { muted: true };
+  if (method === 'PUT' && url.endsWith('/storage-targets/:id'))
+    return { name: 's3', bucket: 'bkt', credentialsRef: 'DEV_S3' };
+  if (method === 'PUT' && url.endsWith('/egress-presets/:id'))
+    return { name: 'p', type: 'room_composite' };
+  // Phase 2 ops
+  if (url.endsWith('/sip/trunks/inbound')) return { name: 'in', numbers: ['+201000000001'] };
+  if (url.endsWith('/sip/trunks/outbound'))
+    return { name: 'out', address: 'sip.invalid', numbers: ['+201000000001'] };
+  if (method === 'POST' && url.endsWith('/sip/rules'))
+    return { name: 'r', type: 'individual', trunkIds: ['ST_1'], roomSuffix: 'call-' };
+  if (method === 'POST' && url.endsWith('/sip/calls'))
+    return { trunkId: 'ST_1', number: '+201000000003', room: 'r1' };
+  if (url.endsWith('/sip/transfer'))
+    return { room: 'r1', identity: 'sip_1', transferTo: 'tel:+201000000004' };
+  // A number no trunk lists: the wizard fails at step 1 instead of waiting for a call.
+  if (url.endsWith('/sip/test-call')) return { number: '+201000000009', waitSeconds: 5 };
+  if (method === 'POST' && url.endsWith('/agents/dispatches'))
+    return { room: 'r1', agentName: 'bot' };
+  if (method === 'POST' && url.endsWith('/agents/definitions')) return { agentName: 'bot' };
+  if (url.endsWith('/wide-events/query'))
+    return {
+      type: 'participant.session',
+      from: '2026-01-01T00:00:00Z',
+      to: '2026-01-02T00:00:00Z',
+      groupBy: ['kind'],
+    };
+  if (method === 'POST' && url.endsWith('/saved-views'))
+    return { name: 'v', query: { type: 'participant.session', range: '24h' } };
+  if (method === 'PUT' && url.endsWith('/settings')) return {};
+  if (method === 'PUT' && url.endsWith('/telemetry')) return { enabled: false, pii: 'hashed' };
+  if (url.endsWith('/telemetry/reexport')) return { from: '2026-01-01T00:00:00Z' };
   return undefined;
 }
 
 const fill = (url: string, params = PARAMS) =>
   url
     .replace(':id/test', '00000000-0000-7000-8000-0000000000c1/test')
+    // SIP ids are LiveKit ids owned by the project (the fake owns ST_1).
+    .replace(/\/sip\/(trunks|rules)\/:id$/, '/sip/$1/ST_1')
+    .replace(/\/agents\/dispatches\/:id$/, '/agents/dispatches/AD_1?room=r1')
+    .replace(/\/wide-events\/tail$/, '/wide-events/tail?room=r1')
     .replace(/:(\w+)/g, (_, k: string) => params[k] ?? k) +
   (url.endsWith('/whereis') ? '?q=sa' : '');
 
@@ -116,6 +173,7 @@ beforeAll(async () => {
     overview: new OverviewService(fakeSessionDb(), roomSvc, audit),
     platform: new PlatformService(new FakeRegistry(), new FakeLiveKit(), audit, null as never),
     media: mediaDeps(audit),
+    ops: opsDeps(audit),
     rateLimitPerMinute: 100_000,
   });
   await app.ready();
@@ -247,6 +305,71 @@ const ROUTE_TABLE: RouteInfo[] = [
   },
   { method: 'GET', url: '/api/v1/projects/:project/webhooks/status', permission: 'webhooks:read' },
   { method: 'POST', url: '/api/v1/projects/:project/webhooks/test', permission: 'webhooks:read' },
+  // Phase 2 ops (routes/ops.ts) and PUTs added to media
+  {
+    method: 'PUT',
+    url: '/api/v1/projects/:project/storage-targets/:id',
+    permission: 'project:settings',
+  },
+  {
+    method: 'PUT',
+    url: '/api/v1/projects/:project/egress-presets/:id',
+    permission: 'egress:write',
+  },
+  { method: 'GET', url: '/api/v1/projects/:project/sip/trunks', permission: 'sip:read' },
+  { method: 'POST', url: '/api/v1/projects/:project/sip/trunks/inbound', permission: 'sip:write' },
+  { method: 'POST', url: '/api/v1/projects/:project/sip/trunks/outbound', permission: 'sip:write' },
+  { method: 'DELETE', url: '/api/v1/projects/:project/sip/trunks/:id', permission: 'sip:write' },
+  { method: 'GET', url: '/api/v1/projects/:project/sip/rules', permission: 'sip:read' },
+  { method: 'POST', url: '/api/v1/projects/:project/sip/rules', permission: 'sip:write' },
+  { method: 'DELETE', url: '/api/v1/projects/:project/sip/rules/:id', permission: 'sip:write' },
+  { method: 'GET', url: '/api/v1/projects/:project/sip/calls', permission: 'sip:read' },
+  { method: 'POST', url: '/api/v1/projects/:project/sip/calls', permission: 'sip:call' },
+  { method: 'POST', url: '/api/v1/projects/:project/sip/transfer', permission: 'sip:call' },
+  { method: 'POST', url: '/api/v1/projects/:project/sip/test-call', permission: 'sip:call' },
+  { method: 'GET', url: '/api/v1/projects/:project/agents/active', permission: 'agents:read' },
+  { method: 'GET', url: '/api/v1/projects/:project/agents/dispatches', permission: 'agents:read' },
+  {
+    method: 'POST',
+    url: '/api/v1/projects/:project/agents/dispatches',
+    permission: 'agents:dispatch',
+  },
+  {
+    method: 'DELETE',
+    url: '/api/v1/projects/:project/agents/dispatches/:id',
+    permission: 'agents:dispatch',
+  },
+  { method: 'GET', url: '/api/v1/projects/:project/agents/definitions', permission: 'agents:read' },
+  {
+    method: 'POST',
+    url: '/api/v1/projects/:project/agents/definitions',
+    permission: 'project:settings',
+  },
+  {
+    method: 'DELETE',
+    url: '/api/v1/projects/:project/agents/definitions/:id',
+    permission: 'project:settings',
+  },
+  { method: 'POST', url: '/api/v1/projects/:project/wide-events/query', permission: 'events:read' },
+  { method: 'GET', url: '/api/v1/projects/:project/wide-events/tail', permission: 'events:read' },
+  { method: 'GET', url: '/api/v1/projects/:project/wide-events/:id', permission: 'events:read' },
+  { method: 'GET', url: '/api/v1/projects/:project/saved-views', permission: 'events:read' },
+  { method: 'POST', url: '/api/v1/projects/:project/saved-views', permission: 'events:read' },
+  { method: 'DELETE', url: '/api/v1/projects/:project/saved-views/:id', permission: 'events:read' },
+  { method: 'GET', url: '/api/v1/projects/:project/settings', permission: 'project:settings' },
+  { method: 'PUT', url: '/api/v1/projects/:project/settings', permission: 'project:settings' },
+  { method: 'GET', url: '/api/v1/projects/:project/telemetry', permission: 'telemetry:settings' },
+  { method: 'PUT', url: '/api/v1/projects/:project/telemetry', permission: 'telemetry:settings' },
+  {
+    method: 'POST',
+    url: '/api/v1/projects/:project/telemetry/reexport',
+    permission: 'telemetry:settings',
+  },
+  { method: 'GET', url: '/api/v1/platform/telemetry', permission: 'platform:admin' },
+  { method: 'PUT', url: '/api/v1/platform/telemetry', permission: 'platform:admin' },
+  { method: 'GET', url: '/api/v1/platform/telemetry/status', permission: 'platform:admin' },
+  { method: 'POST', url: '/api/v1/platform/telemetry/test', permission: 'platform:admin' },
+  { method: 'GET', url: '/api/v1/telemetry/trace-link', permission: 'authenticated' },
 ];
 
 describe('route inventory', () => {
@@ -289,6 +412,8 @@ describe('route inventory', () => {
     });
     const { mediaRoutes } = await import('./routes/media.js');
     await mediaRoutes(f, { ...mediaDeps(new MemoryAudit()), registry: new FakeRegistry() });
+    const { opsRoutes } = await import('./routes/ops.js');
+    await opsRoutes(f, { ...opsDeps(new MemoryAudit()), registry: new FakeRegistry() });
     await f.ready();
     expect(declared.sort()).toEqual(ROUTE_TABLE.map((r) => `${r.method} ${r.url}`).sort());
     expect(routes).toHaveLength(ROUTE_TABLE.length);

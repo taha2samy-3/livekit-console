@@ -81,8 +81,13 @@ export function useEgress(project: string, status: 'active' | 'ended') {
 export function useStartEgress(project: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (input: StartEgressInput) =>
-      api<EgressDto>(projectPath(project, '/egress'), { method: 'POST', json: input }),
+    /** The key is made once per dialog: a double submit or a retry starts one egress (IMP-056). */
+    mutationFn: ({ idempotencyKey, ...input }: StartEgressInput & { idempotencyKey?: string }) =>
+      api<EgressDto>(projectPath(project, '/egress'), {
+        method: 'POST',
+        json: input,
+        ...(idempotencyKey ? { headers: { 'Idempotency-Key': idempotencyKey } } : {}),
+      }),
     onSuccess: () => qc.invalidateQueries({ queryKey: egressKey(project) }),
   });
 }
