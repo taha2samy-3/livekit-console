@@ -21,6 +21,10 @@ import { reconcileRooms } from '../jobs/reconcile.js';
 import { AuditWriter } from '../services/audit.js';
 import { actorFromClaims, systemActor } from '../auth/actor.js';
 import { SessionService } from '../services/sessions.js';
+import { AuditLogService } from '../services/auditLog.js';
+import { RoomService } from '../services/rooms.js';
+import { WhereIsService } from '../services/whereIs.js';
+import { OverviewService } from '../services/overview.js';
 import type { ProjectContext } from '../services/projects.js';
 import { FakeLiveKit, silentLog } from '../test/fakes.js';
 import { startTestPg, type TestPg } from '../test/pg.js';
@@ -332,5 +336,163 @@ describe('sessions history (P1-13)', () => {
       `SELECT result FROM audit_log WHERE action = 'session.export' AND actor_sub = 'u-hist'`,
     );
     expect(rows).toEqual([{ result: 'success' }]);
+  });
+});
+
+describe('audit log reading (P1-16)', () => {
+  const claims = (role: string) => ({
+    sub: `u-audit-${role}`,
+    name: role,
+    groups: ['/projects/support'],
+    resource_access: { 'livekit-console': { roles: [role] } },
+  });
+  const opts = { via: 'web' as const, roleClientId: 'livekit-console' };
+  const admin = actorFromClaims(claims('admin'), opts);
+  const viewer = actorFromClaims(claims('viewer'), opts);
+  let svc: AuditLogService;
+  let ctx: ProjectContext;
+
+  beforeAll(async () => {
+    const writer = new AuditWriter(pg.dbs.system, silentLog);
+    svc = new AuditLogService(pg.dbs.app, writer);
+    ctx = await registry.resolveForActor(systemActor('test'), 'support');
+    for (const [action, result] of [
+      ['room.create', 'success'],
+      ['room.end', 'success'],
+      ['participant.remove', 'denied'],
+    ] as const) {
+      await writer.write({ actor: admin, projectId: ctx.id, action, result });
+    }
+  });
+
+  it('is denied to roles without audit:read, and the denial is itself audited', async () => {
+    await expect(svc.list(viewer, ctx, { limit: 10 })).rejects.toMatchObject({ status: 403 });
+    const { rows } = await pg.dbs.systemPool.query(
+      `SELECT result FROM audit_log WHERE action = 'audit.list' AND actor_sub = $1`,
+      [viewer.sub],
+    );
+    expect(rows).toEqual([{ result: 'denied' }]);
+  });
+
+  it('lists newest first and filters by action prefix and result', async () => {
+    const all = await svc.list(admin, ctx, { limit: 50, actor: admin.sub });
+    expect(all.items.map((e) => e.action).slice(0, 3)).toEqual([
+      'participant.remove',
+      'room.end',
+      'room.create',
+    ]);
+    const rooms = await svc.list(admin, ctx, { limit: 50, actor: admin.sub, action: 'room.' });
+    expect(rooms.items.map((e) => e.action)).toEqual(['room.end', 'room.create']);
+    const denied = await svc.list(admin, ctx, { limit: 50, actor: admin.sub, result: 'denied' });
+    expect(denied.items.map((e) => e.action)).toEqual(['participant.remove']);
+  });
+
+  it('paginates with a keyset cursor', async () => {
+    const a = await svc.list(admin, ctx, { limit: 2, actor: admin.sub });
+    expect(a.items).toHaveLength(2);
+    const b = await svc.list(admin, ctx, { limit: 2, actor: admin.sub, cursor: a.nextCursor! });
+    expect(b.items[0]?.action).toBe('room.create');
+  });
+
+  it('exports CSV and audits the export', async () => {
+    const out = await svc.export(admin, ctx, { limit: 50, actor: admin.sub }, 'csv');
+    expect(out.body).toContain('"room.create"');
+    const { rows } = await pg.dbs.systemPool.query(
+      `SELECT result FROM audit_log WHERE action = 'audit.export' AND actor_sub = $1`,
+      [admin.sub],
+    );
+    expect(rows).toEqual([{ result: 'success' }]);
+  });
+});
+
+describe('where is (P1-14)', () => {
+  const claims = {
+    sub: 'u-where',
+    name: 'Where',
+    groups: ['/projects/support'],
+    resource_access: { 'livekit-console': { roles: ['viewer'] } },
+  };
+  const viewer = actorFromClaims(claims, { via: 'web', roleClientId: 'livekit-console' });
+
+  it("finds today's history by identity, name or phone, scoped to the project", async () => {
+    const ctx = await registry.resolveForActor(systemActor('test'), 'support');
+    const sessionId = '0193f002-0000-7000-8000-0000000000b1';
+    const q = pg.dbs.systemPool;
+    await q.query(
+      `INSERT INTO room_sessions (id, project_id, connection_id, room_sid, room_name, started_at)
+       VALUES ($1, $2, $3, 'RM_where', 'support--where-room', now() - interval '1 hour')`,
+      [sessionId, support, CONN_ID],
+    );
+    for (const [i, proj, ident, name, sip] of [
+      [1, support, 'maria', 'Maria Gomez', null],
+      [2, support, 'caller-9', null, '+201001234567'],
+      [3, sales, 'maria-sales', 'Maria Other', null],
+    ] as const) {
+      await q.query(
+        `INSERT INTO participant_sessions (id, project_id, room_session_id, participant_sid, identity, name, kind, joined_at, sip_from)
+         VALUES ($1, $2, $3, $4, $5, $6, 'standard', now() - interval '50 minutes', $7)`,
+        [`0193f003-0000-7000-8000-0000000000c${i}`, proj, sessionId, `PA_w${i}`, ident, name, sip],
+      );
+    }
+    const rooms = new RoomService({
+      livekit: new FakeLiveKit(),
+      audit: new AuditWriter(pg.dbs.system, silentLog),
+    });
+    const svc = new WhereIsService(pg.dbs.app, rooms, new AuditWriter(pg.dbs.system, silentLog));
+    const byName = await svc.search(viewer, ctx, 'gomez');
+    expect(byName.today.map((r) => r.identity)).toEqual(['maria']);
+    expect(byName.today[0]?.room).toBe('where-room');
+    const byPhone = await svc.search(viewer, ctx, '1001234');
+    expect(byPhone.today.map((r) => r.identity)).toEqual(['caller-9']);
+    // "maria" also exists in sales, which this project must never see
+    const both = await svc.search(viewer, ctx, 'maria');
+    expect(both.today.map((r) => r.identity)).toEqual(['maria']);
+  });
+});
+
+describe('overview (P1-15)', () => {
+  const viewer = actorFromClaims(
+    {
+      sub: 'u-over',
+      name: 'Over',
+      groups: ['/projects/support'],
+      resource_access: { 'livekit-console': { roles: ['viewer'] } },
+    },
+    { via: 'web', roleClientId: 'livekit-console' },
+  );
+
+  it('counts concurrent participants per bucket and never includes other projects', async () => {
+    const ctx = await registry.resolveForActor(systemActor('test'), 'support');
+    const sessionId = '0193f002-0000-7000-8000-0000000000d1';
+    const q = pg.dbs.systemPool;
+    const rooms = new RoomService({
+      livekit: new FakeLiveKit(),
+      audit: new AuditWriter(pg.dbs.system, silentLog),
+    });
+    const svc = new OverviewService(pg.dbs.app, rooms, new AuditWriter(pg.dbs.system, silentLog));
+    // other suites share this DB, so compare against a baseline instead of an absolute number
+    const last = (s: Awaited<ReturnType<typeof svc.series>>) => s.points.at(-1)?.participants ?? 0;
+    const before = last(await svc.series(viewer, ctx, '1h'));
+    await q.query(
+      `INSERT INTO room_sessions (id, project_id, connection_id, room_sid, room_name, started_at)
+       VALUES ($1, $2, $3, 'RM_over', 'support--over', now() - interval '30 minutes')`,
+      [sessionId, support, CONN_ID],
+    );
+    // two support participants still connected, one sales participant that must not count
+    for (const [i, proj] of [support, support, sales].entries()) {
+      await q.query(
+        `INSERT INTO participant_sessions (id, project_id, room_session_id, participant_sid, identity, kind, joined_at)
+         VALUES ($1, $2, $3, $4, $5, 'standard', now() - interval '20 minutes')`,
+        [`0193f003-0000-7000-8000-0000000000e${i}`, proj, sessionId, `PA_o${i}`, `over-${i}`],
+      );
+    }
+    const s = await svc.series(viewer, ctx, '1h');
+    expect(s.points.length).toBeGreaterThan(30);
+    // +2: the two support participants; the sales one must not count
+    expect(last(s) - before).toBe(2);
+    const o = await svc.get(viewer, ctx);
+    expect(o.health.livekit).toBe('ok');
+    expect(o.health.nodes).toBeNull();
+    expect(o.kpis.roomsWithSip).toBeGreaterThanOrEqual(0);
   });
 });

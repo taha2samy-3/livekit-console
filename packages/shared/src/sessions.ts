@@ -64,3 +64,26 @@ export type SessionDetailDto = SessionDto & {
   participants: SessionParticipantDto[];
   timeline: TimelineEventDto[];
 };
+
+export const whereIsQuerySchema = z.object({ q: z.string().trim().min(2).max(100) });
+
+export type WhereIsLive = {
+  room: string;
+  identity: string;
+  name: string;
+  kind: ParticipantKind;
+  joinedAt: string | null;
+  micMuted: boolean | null;
+  cameraOn: boolean;
+};
+
+export type WhereIsToday = {
+  sessionId: string;
+  room: string;
+  identity: string;
+  name: string | null;
+  joinedAt: string;
+  leftAt: string | null;
+};
+
+export type WhereIsResult = { live: WhereIsLive[]; today: WhereIsToday[]; truncated: boolean };

@@ -9,12 +9,15 @@ import {
   ChevronDown,
   Contrast,
   Languages,
+  Gauge,
   History,
   LayoutGrid,
   LogOut,
   Menu,
   PanelLeftClose,
   PanelLeftOpen,
+  ScrollText,
+  UserSearch,
   type LucideIcon,
 } from 'lucide-react';
 import type { Permission } from '@lkc/shared';
@@ -30,7 +33,12 @@ import { ConfirmDialog } from '../../components/ui/Dialog';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 
 type NavItem = {
-  to: '/p/$project/rooms' | '/p/$project/sessions';
+  to:
+    | '/p/$project/overview'
+    | '/p/$project/rooms'
+    | '/p/$project/sessions'
+    | '/p/$project/whereis'
+    | '/p/$project/audit';
   labelKey: string;
   icon: LucideIcon;
   permission: Permission;
@@ -42,9 +50,21 @@ const NAV: Array<{ groupKey: string; items: NavItem[] }> = [
     groupKey: 'nav.live',
     items: [
       {
+        to: '/p/$project/overview',
+        labelKey: 'nav.overview',
+        icon: Gauge,
+        permission: 'rooms:read',
+      },
+      {
         to: '/p/$project/rooms',
         labelKey: 'nav.rooms',
         icon: LayoutGrid,
+        permission: 'rooms:read',
+      },
+      {
+        to: '/p/$project/whereis',
+        labelKey: 'nav.whereis',
+        icon: UserSearch,
         permission: 'rooms:read',
       },
     ],
@@ -57,6 +77,17 @@ const NAV: Array<{ groupKey: string; items: NavItem[] }> = [
         labelKey: 'nav.sessions',
         icon: History,
         permission: 'rooms:read',
+      },
+    ],
+  },
+  {
+    groupKey: 'nav.admin',
+    items: [
+      {
+        to: '/p/$project/audit',
+        labelKey: 'nav.audit',
+        icon: ScrollText,
+        permission: 'audit:read',
       },
     ],
   },

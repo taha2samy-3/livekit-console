@@ -1,13 +1,16 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import {
+  auditQuerySchema,
   createRoomSchema,
   identitySchema,
   exportFormatSchema,
   muteTrackSchema,
   projectSlugSchema,
   roomNameSchema,
+  seriesQuerySchema,
   sessionsQuerySchema,
+  whereIsQuerySchema,
   trackSidSchema,
   updateParticipantSchema,
   updateRoomMetadataSchema,
@@ -15,6 +18,9 @@ import {
 } from '@lkc/shared';
 import type { ProjectRegistry } from '../../services/projects.js';
 import type { RoomService } from '../../services/rooms.js';
+import type { AuditLogService } from '../../services/auditLog.js';
+import type { WhereIsService } from '../../services/whereIs.js';
+import type { OverviewService } from '../../services/overview.js';
 import type { SessionService } from '../../services/sessions.js';
 import { requireActor } from '../auth-plugin.js';
 
@@ -22,6 +28,9 @@ export type ApiDeps = {
   registry: ProjectRegistry;
   rooms: RoomService;
   history: SessionService;
+  auditLog: AuditLogService;
+  whereIs: WhereIsService;
+  overview: OverviewService;
 };
 
 const projectParams = z.object({ project: projectSlugSchema });
@@ -99,6 +108,61 @@ export async function apiRoutes(app: FastifyInstance, d: ApiDeps) {
       const { actor, project, params } = await ctx(req, sessionParams);
       const { format } = z.object({ format: exportFormatSchema.default('json') }).parse(req.query);
       const out = await d.history.export(actor, project, params.id, format);
+      return reply
+        .header('content-type', out.contentType)
+        .header('content-disposition', `attachment; filename="${out.filename}"`)
+        .send(out.body);
+    },
+  );
+
+  // ───── Overview ─────
+  app.get(
+    '/api/v1/projects/:project/overview',
+    { config: { permission: 'rooms:read' } },
+    async (req) => {
+      const { actor, project } = await ctx(req, projectParams);
+      return d.overview.get(actor, project);
+    },
+  );
+
+  app.get(
+    '/api/v1/projects/:project/overview/series',
+    { config: { permission: 'rooms:read' } },
+    async (req) => {
+      const { actor, project } = await ctx(req, projectParams);
+      return d.overview.series(actor, project, seriesQuerySchema.parse(req.query).range);
+    },
+  );
+
+  // ───── Where is… ─────
+  app.get(
+    '/api/v1/projects/:project/whereis',
+    { config: { permission: 'rooms:read' } },
+    async (req) => {
+      const { actor, project } = await ctx(req, projectParams);
+      return d.whereIs.search(actor, project, whereIsQuerySchema.parse(req.query).q);
+    },
+  );
+
+  // ───── Audit log ─────
+  app.get(
+    '/api/v1/projects/:project/audit',
+    { config: { permission: 'audit:read' } },
+    async (req) => {
+      const { actor, project } = await ctx(req, projectParams);
+      return d.auditLog.list(actor, project, auditQuerySchema.parse(req.query));
+    },
+  );
+
+  app.get(
+    '/api/v1/projects/:project/audit/export',
+    { config: { permission: 'audit:read' } },
+    async (req, reply) => {
+      const { actor, project } = await ctx(req, projectParams);
+      const { format, ...filter } = auditQuerySchema
+        .extend({ format: exportFormatSchema.default('csv') })
+        .parse(req.query);
+      const out = await d.auditLog.export(actor, project, filter, format);
       return reply
         .header('content-type', out.contentType)
         .header('content-disposition', `attachment; filename="${out.filename}"`)

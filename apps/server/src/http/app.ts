@@ -13,6 +13,9 @@ import { eventRoutes, type EventRouteDeps } from './routes/events.js';
 import type { SessionStore } from '../auth/sessions.js';
 import type { ProjectRegistry } from '../services/projects.js';
 import type { RoomService } from '../services/rooms.js';
+import type { AuditLogService } from '../services/auditLog.js';
+import type { WhereIsService } from '../services/whereIs.js';
+import type { OverviewService } from '../services/overview.js';
 import type { SessionService } from '../services/sessions.js';
 
 export type AppDeps = {
@@ -23,6 +26,9 @@ export type AppDeps = {
   registry: ProjectRegistry;
   rooms: RoomService;
   history: SessionService;
+  auditLog: AuditLogService;
+  whereIs: WhereIsService;
+  overview: OverviewService;
   /** Browser login routes; omitted in tests that use Bearer tokens only. */
   auth?: AuthRouteDeps;
   events?: Omit<EventRouteDeps, 'registry'>;
@@ -97,7 +103,14 @@ export async function buildApp(d: AppDeps): Promise<FastifyInstance> {
   });
 
   if (d.auth) await authRoutes(app, d.auth);
-  await apiRoutes(app, { registry: d.registry, rooms: d.rooms, history: d.history });
+  await apiRoutes(app, {
+    registry: d.registry,
+    rooms: d.rooms,
+    history: d.history,
+    auditLog: d.auditLog,
+    whereIs: d.whereIs,
+    overview: d.overview,
+  });
   if (d.events) await eventRoutes(app, { ...d.events, registry: d.registry });
   return app;
 }

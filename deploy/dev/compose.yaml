@@ -72,6 +72,19 @@ services:
     image: jaegertracing/jaeger:2.23.0
     ports: ['127.0.0.1:16686:16686']
 
+  # Optional: `docker compose --profile metrics up -d` (P1-15 health panel). Host network, like
+  # LiveKit, so it can scrape 127.0.0.1:6789 (IMP-017).
+  prometheus:
+    profiles: [metrics]
+    image: prom/prometheus:v3.5.0
+    network_mode: host
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --web.listen-address=127.0.0.1:59090
+      - --storage.tsdb.retention.time=2d
+    volumes: ['./prometheus.yml:/etc/prometheus/prometheus.yml:ro']
+    mem_limit: 256m
+
 volumes:
   pg_data:
   s3_data:

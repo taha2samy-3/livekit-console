@@ -12,7 +12,11 @@
     "expand": "فتح القائمة الجانبية",
     "openMenu": "فتح القائمة",
     "history": "السجل",
-    "sessions": "الجلسات"
+    "sessions": "الجلسات",
+    "whereis": "فين فلان؟",
+    "admin": "الإدارة",
+    "audit": "سجل التدقيق",
+    "overview": "نظرة عامة"
   },
   "top": {
     "project": "المشروع",
@@ -220,6 +224,87 @@
       "participant.aborted": "انقطع اتصال {who}",
       "track.published": "نشر {who} المصدر {source}",
       "track.unpublished": "أوقف {who} نشر {source}"
+    }
+  },
+  "whereis": {
+    "title": "فين فلان؟",
+    "placeholder": "الاسم أو الإيميل أو المعرّف أو رقم التليفون",
+    "hintTitle": "دوّر على شخص",
+    "hintBody": "اكتب حرفين على الأقل عشان تعرف هو فين دلوقتي وانضم لإيه النهارده.",
+    "truncated": "البحث اتعمل في أحدث 50 غرفة بس.",
+    "live": "متصل الآن",
+    "notOnline": "مش متصل في أي غرفة.",
+    "today": "آخر 24 ساعة",
+    "noHistory": "مفيش جلسات في آخر 24 ساعة.",
+    "noMic": "بدون ميكروفون",
+    "micMuted": "الميكروفون مكتوم",
+    "micOn": "الميكروفون شغال",
+    "cameraOn": "الكاميرا شغالة",
+    "cameraOff": "الكاميرا مقفولة"
+  },
+  "audit": {
+    "title": "سجل التدقيق",
+    "actor": "المنفّذ",
+    "action": "الإجراء يبدأ بـ",
+    "result": "النتيجة",
+    "details": "التفاصيل",
+    "emptyTitle": "لا توجد سجلات",
+    "emptyBody": "لا شيء يطابق هذه الفلاتر.",
+    "col": {
+      "time": "الوقت",
+      "actor": "المنفّذ",
+      "action": "الإجراء",
+      "target": "الهدف",
+      "result": "النتيجة",
+      "ip": "IP"
+    },
+    "results": {
+      "success": "نجح",
+      "denied": "مرفوض",
+      "error": "خطأ"
+    },
+    "via": {
+      "web": "الويب",
+      "mcp": "MCP",
+      "service": "خدمة",
+      "system": "النظام"
+    }
+  },
+  "overview": {
+    "title": "نظرة عامة",
+    "liveRooms": "الغرف المباشرة",
+    "participants": "المشاركون",
+    "recording": "قيد التسجيل",
+    "sip": "غرف فيها SIP",
+    "agents": "غرف فيها وكلاء",
+    "trend": "المشاركون عبر الزمن",
+    "viewTable": "عرض كجدول",
+    "viewChart": "عرض كرسم",
+    "time": "الوقت",
+    "chartLabel": "المشاركون عبر الزمن، الذروة {max}",
+    "ranges": {
+      "1h": "ساعة",
+      "24h": "24 ساعة",
+      "7d": "7 أيام",
+      "30d": "30 يومًا"
+    },
+    "health": "الحالة",
+    "livekit": "LiveKit",
+    "nodes": "{count, plural, zero {لا nodes} one {node واحد} two {node اثنان} few {# nodes} many {# nodes} other {# nodes}}",
+    "reachable": "متاح",
+    "unreachable": "غير متاح",
+    "webhooks": "Webhooks",
+    "noWebhooks": "لا شيء بعد",
+    "recent": "آخر الأحداث",
+    "noRecent": "لا أحداث في آخر 7 أيام.",
+    "events": {
+      "room_started": "بدأت الغرفة",
+      "room_finished": "انتهت الغرفة",
+      "participant_joined": "انضم {who}",
+      "participant_left": "غادر {who}",
+      "participant_connection_aborted": "انقطع اتصال {who}",
+      "egress_started": "بدأ التسجيل",
+      "egress_ended": "انتهى التسجيل"
     }
   }
 }
