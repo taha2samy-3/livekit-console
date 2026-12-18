@@ -6,13 +6,17 @@
 
 ## الحالة النهارده
 
-| البند | الحالة |
-|---|---|
-| P1-01 … P1-11، P1-13 … P1-19 | متنفّذين ومتعملهم merge، والـ CI أخضر |
-| P1-12 Room detail و Participants | ناقص الـ drawer وتعديل الـ participant من الـ UI ([بند 1](#1-participant-drawer-وتعديل-الـ-participant-p1-12)) |
-| P1-07 Design system | ناقص Storybook ([بند 2](#2-storybook-p1-07)) |
-| P1-20 E2E و a11y و load | الـ E2E (1–6 و 10) أخضر، والناقص: باقي الثيمات في axe، و السيناريو 5 بزمن، و load test، و manual a11y ([بنود 3 لـ 6](#3-axe-على-الـ-4-themes--arabic-و-english)) |
-| معيار "deploy على staging" | مستني cluster ([بند 7](#7-helm-deploy-على-staging)) |
+| # | البند | الحالة |
+|---|---|---|
+| 1 | Participant drawer وتعديل الـ participant | ✅ PR #11 |
+| 2 | Storybook | ✅ PR #13 (الـ build في الـ CI) |
+| 3 | axe على 3 ثيمات + System × ar/en | ✅ PR #12 (صفحة Platform مش متغطية: بتحتاج user بـ `platform-admin` مش في أي project) |
+| 4 | السيناريو 5 (≤ 3 ثواني) | ✅ PR #12 |
+| 5 | Load test | ✅ PR #14 (بيشتغل بتعليق `/test` منك على أي PR؛ لسه متشغّلش مرة) |
+| 6 | Manual a11y pass | ⏳ [a11y-manual-checklist.md](a11y-manual-checklist.md) جاهزة، والتنفيذ محتاج إنسان وقارئ شاشة |
+| 7 | Helm deploy على staging | ⏳ محتاج cluster |
+| 8 | `kc-admin-api` + self-check + حالة في Platform | ✅ PR #11 |
+| 9 | رقم الـ nodes لأدمن المنصة بس | ✅ PR #12 (IMP-025) |
 
 ---
 
