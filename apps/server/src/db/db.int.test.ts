@@ -19,7 +19,9 @@ import { ProjectRegistry } from '../services/projects.js';
 import { WebhookPipeline } from '../events/webhooks.js';
 import { reconcileRooms } from '../jobs/reconcile.js';
 import { AuditWriter } from '../services/audit.js';
-import { systemActor } from '../auth/actor.js';
+import { actorFromClaims, systemActor } from '../auth/actor.js';
+import { SessionService } from '../services/sessions.js';
+import type { ProjectContext } from '../services/projects.js';
 import { FakeLiveKit, silentLog } from '../test/fakes.js';
 import { startTestPg, type TestPg } from '../test/pg.js';
 
@@ -212,5 +214,123 @@ describe('reconcile-rooms (P1-10)', () => {
       `SELECT ended_reason FROM room_sessions WHERE room_sid = 'RM_gone'`,
     );
     expect(rows[0].ended_reason).toBe('reconciled');
+  });
+});
+
+describe('sessions history (P1-13)', () => {
+  const ids = [1, 2, 3].map((n) => `0193f002-0000-7000-8000-00000000000${n}`);
+  const base = Date.now() - 3 * 3600_000;
+  const at = (min: number) => new Date(base + min * 60_000).toISOString();
+  const viewer = actorFromClaims(
+    {
+      sub: 'u-hist',
+      name: 'Hist',
+      groups: ['/projects/support'],
+      resource_access: { 'livekit-console': { roles: ['viewer'] } },
+    },
+    { via: 'web', roleClientId: 'livekit-console' },
+  );
+  // Other suites share this DB; only look at the window holding this suite's own rows.
+  const win = { from: at(-1), to: at(35) };
+  let svc: SessionService;
+  let ctx: ProjectContext;
+  let salesCtx: ProjectContext;
+
+  beforeAll(async () => {
+    svc = new SessionService(pg.dbs.app, new AuditWriter(pg.dbs.system, silentLog));
+    ctx = await registry.resolveForActor(systemActor('test'), 'support');
+    salesCtx = await registry.resolveForActor(systemActor('test'), 'sales');
+    const q = pg.dbs.systemPool;
+    for (const [i, id] of ids.entries()) {
+      await q.query(
+        `INSERT INTO room_sessions (id, project_id, connection_id, room_sid, room_name, started_at, ended_at,
+           ended_reason, peak_participants, has_agent)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, 'finished', $8, $9)`,
+        [
+          id,
+          support,
+          CONN_ID,
+          `RM_h${i}`,
+          `support--hist-${i}`,
+          at(i * 10),
+          at(i * 10 + 5),
+          i + 1,
+          i === 2,
+        ],
+      );
+    }
+    await q.query(
+      `INSERT INTO room_sessions (id, project_id, connection_id, room_sid, room_name, started_at)
+       VALUES ('0193f002-0000-7000-8000-0000000000aa', $1, $2, 'RM_hs', 'sales--x', $3)`,
+      [sales, CONN_ID, at(0)],
+    );
+    await q.query(
+      `INSERT INTO participant_sessions (id, project_id, room_session_id, participant_sid, identity, name, kind,
+         joined_at, left_at, left_reason)
+       VALUES ('0193f003-0000-7000-8000-000000000001', $1, $2, 'PA_h1', 'sara', '=cmd()', 'standard', $3, $4, 'aborted')`,
+      [support, ids[0], at(1), at(3)],
+    );
+    await q.query(
+      `INSERT INTO track_events (project_id, participant_session_id, room_session_id, track_sid, source, event, at)
+       VALUES ($1, '0193f003-0000-7000-8000-000000000001', $2, 'TR_1', 'microphone', 'published', $3)`,
+      [support, ids[0], at(2)],
+    );
+  });
+
+  it('lists newest first with keyset pagination and project isolation', async () => {
+    const first = await svc.list(viewer, ctx, { ...win, limit: 2 });
+    expect(first.items.map((s) => s.id)).toEqual([ids[2], ids[1]]);
+    expect(first.items[0]).toMatchObject({ room: 'hist-2', hasAgent: true, durationSeconds: 300 });
+    expect(first.nextCursor).not.toBeNull();
+    const second = await svc.list(viewer, ctx, { ...win, limit: 2, cursor: first.nextCursor! });
+    expect(second.items.map((s) => s.id)).toEqual([ids[0]]);
+    expect(second.nextCursor).toBeNull();
+    // sales' own session never shows up in support's list
+    const all = await svc.list(viewer, ctx, { ...win, limit: 50 });
+    expect(all.items.every((s) => !s.room.startsWith('sales'))).toBe(true);
+  });
+
+  it('filters by identity, flag and room', async () => {
+    expect(
+      (await svc.list(viewer, ctx, { ...win, limit: 50, identity: 'sara' })).items.map((s) => s.id),
+    ).toEqual([ids[0]]);
+    expect(
+      (await svc.list(viewer, ctx, { ...win, limit: 50, has: 'agent' })).items.map((s) => s.id),
+    ).toEqual([ids[2]]);
+    expect(
+      (await svc.list(viewer, ctx, { ...win, limit: 50, room: 'hist-1' })).items.map((s) => s.id),
+    ).toEqual([ids[1]]);
+  });
+
+  it('builds a unified timeline with aborted participants', async () => {
+    const d = await svc.get(viewer, ctx, ids[0]!);
+    expect(d.aborted).toBe(1);
+    expect(d.timeline.map((e) => e.type)).toEqual([
+      'room.started',
+      'participant.joined',
+      'track.published',
+      'participant.aborted',
+      'room.finished',
+    ]);
+  });
+
+  it("another project's session is 404, and invalid ids are 404", async () => {
+    await expect(
+      svc.get(viewer, ctx, '0193f002-0000-7000-8000-0000000000aa'),
+    ).rejects.toMatchObject({ status: 404 });
+    await expect(svc.get(viewer, salesCtx, ids[0]!)).rejects.toMatchObject({ status: 404 });
+    await expect(svc.get(viewer, ctx, 'nope')).rejects.toMatchObject({ status: 404 });
+  });
+
+  it('exports CSV with formula cells neutralised, and audits it', async () => {
+    const out = await svc.export(viewer, ctx, ids[0]!, 'csv');
+    expect(out.body.split('\r\n')[0]).toBe(
+      '"time","event","identity","name","kind","source","detail"',
+    );
+    expect(out.body).toContain(`"'=cmd()"`);
+    const { rows } = await pg.dbs.systemPool.query(
+      `SELECT result FROM audit_log WHERE action = 'session.export' AND actor_sub = 'u-hist'`,
+    );
+    expect(rows).toEqual([{ result: 'success' }]);
   });
 });

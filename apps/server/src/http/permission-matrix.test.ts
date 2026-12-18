@@ -8,6 +8,7 @@ import type { FastifyInstance, HTTPMethods } from 'fastify';
 import { ROLES, roleHasPermission, type Permission, type Role } from '@lkc/shared';
 import { buildApp } from './app.js';
 import { RoomService } from '../services/rooms.js';
+import { SessionService } from '../services/sessions.js';
 import {
   FakeLiveKit,
   FakeRegistry,
@@ -16,6 +17,8 @@ import {
   fakeOidc,
   noSessions,
   silentLog,
+  FAKE_SESSION_ID,
+  fakeSessionDb,
 } from '../test/fakes.js';
 
 type RouteInfo = {
@@ -29,6 +32,7 @@ const PARAMS: Record<string, string> = {
   room: 'r1',
   identity: 'u1',
   trackSid: 'TR_abc',
+  id: FAKE_SESSION_ID,
 };
 
 /** A valid body per route, so that an allowed role passes validation. */
@@ -56,6 +60,7 @@ beforeAll(async () => {
     sessions: noSessions,
     registry: new FakeRegistry(),
     rooms: new RoomService({ livekit: new FakeLiveKit(), audit }),
+    history: new SessionService(fakeSessionDb(), audit),
     rateLimitPerMinute: 100_000,
   });
   await app.ready();
@@ -66,6 +71,9 @@ afterAll(() => app.close());
 /** The API surface under test. Kept in step with routes/api.ts by the "all routes covered" test. */
 const ROUTE_TABLE: RouteInfo[] = [
   { method: 'GET', url: '/api/v1/me', permission: 'authenticated' },
+  { method: 'GET', url: '/api/v1/projects/:project/sessions', permission: 'rooms:read' },
+  { method: 'GET', url: '/api/v1/projects/:project/sessions/:id', permission: 'rooms:read' },
+  { method: 'GET', url: '/api/v1/projects/:project/sessions/:id/export', permission: 'rooms:read' },
   { method: 'GET', url: '/api/v1/projects/:project/rooms', permission: 'rooms:read' },
   { method: 'POST', url: '/api/v1/projects/:project/rooms', permission: 'rooms:write' },
   { method: 'GET', url: '/api/v1/projects/:project/rooms/:room', permission: 'rooms:read' },
@@ -121,6 +129,7 @@ describe('route inventory', () => {
     await apiRoutes(f, {
       registry: new FakeRegistry(),
       rooms: new RoomService({ livekit: new FakeLiveKit(), audit: new MemoryAudit() }),
+      history: new SessionService(fakeSessionDb(), new MemoryAudit()),
     });
     await f.ready();
     expect(declared.sort()).toEqual(ROUTE_TABLE.map((r) => `${r.method} ${r.url}`).sort());

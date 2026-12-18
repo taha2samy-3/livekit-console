@@ -3,9 +3,11 @@ import { z } from 'zod';
 import {
   createRoomSchema,
   identitySchema,
+  exportFormatSchema,
   muteTrackSchema,
   projectSlugSchema,
   roomNameSchema,
+  sessionsQuerySchema,
   trackSidSchema,
   updateParticipantSchema,
   updateRoomMetadataSchema,
@@ -13,12 +15,18 @@ import {
 } from '@lkc/shared';
 import type { ProjectRegistry } from '../../services/projects.js';
 import type { RoomService } from '../../services/rooms.js';
+import type { SessionService } from '../../services/sessions.js';
 import { requireActor } from '../auth-plugin.js';
 
-export type ApiDeps = { registry: ProjectRegistry; rooms: RoomService };
+export type ApiDeps = {
+  registry: ProjectRegistry;
+  rooms: RoomService;
+  history: SessionService;
+};
 
 const projectParams = z.object({ project: projectSlugSchema });
 const roomParams = projectParams.extend({ room: roomNameSchema });
+const sessionParams = projectParams.extend({ id: z.string().max(64) });
 const participantParams = roomParams.extend({ identity: identitySchema });
 const trackParams = participantParams.extend({ trackSid: trackSidSchema });
 
@@ -62,6 +70,39 @@ export async function apiRoutes(app: FastifyInstance, d: ApiDeps) {
         csrfToken: req.authSession?.row.csrfToken ?? '',
         sessionExpiresAt: (req.authSession?.row.expiresAt ?? new Date()).toISOString(),
       };
+    },
+  );
+
+  // ───── Sessions (history) ─────
+  app.get(
+    '/api/v1/projects/:project/sessions',
+    { config: { permission: 'rooms:read' } },
+    async (req) => {
+      const { actor, project } = await ctx(req, projectParams);
+      return d.history.list(actor, project, sessionsQuerySchema.parse(req.query));
+    },
+  );
+
+  app.get(
+    '/api/v1/projects/:project/sessions/:id',
+    { config: { permission: 'rooms:read' } },
+    async (req) => {
+      const { actor, project, params } = await ctx(req, sessionParams);
+      return d.history.get(actor, project, params.id);
+    },
+  );
+
+  app.get(
+    '/api/v1/projects/:project/sessions/:id/export',
+    { config: { permission: 'rooms:read' } },
+    async (req, reply) => {
+      const { actor, project, params } = await ctx(req, sessionParams);
+      const { format } = z.object({ format: exportFormatSchema.default('json') }).parse(req.query);
+      const out = await d.history.export(actor, project, params.id, format);
+      return reply
+        .header('content-type', out.contentType)
+        .header('content-disposition', `attachment; filename="${out.filename}"`)
+        .send(out.body);
     },
   );
 

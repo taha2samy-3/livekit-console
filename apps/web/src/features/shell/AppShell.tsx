@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { DropdownMenu } from 'radix-ui';
 import {
   AlertTriangle,
@@ -9,27 +9,28 @@ import {
   ChevronDown,
   Contrast,
   Languages,
+  History,
   LayoutGrid,
   LogOut,
   Menu,
   PanelLeftClose,
   PanelLeftOpen,
-  Radio,
   type LucideIcon,
 } from 'lucide-react';
 import type { Permission } from '@lkc/shared';
 import { LANGS, setLang, type Lang } from '../../i18n';
-import { getMe, logout, projectPath, api } from '../../lib/api';
+import { Logo } from '../../components/ui/Logo';
+import { getMe, logout } from '../../lib/api';
 import { getThemePref, setThemePref, THEMES, type ThemePref } from '../../lib/theme';
 import { useCan, useMe, useProjectSummary } from '../../lib/session';
-import { roomsKey, useNow } from '../../lib/live';
-import type { RoomDto } from '@lkc/shared';
+import { useNow } from '../../lib/live';
+import { useRooms } from '../rooms/api';
 import { Button } from '../../components/ui/Button';
 import { ConfirmDialog } from '../../components/ui/Dialog';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 
 type NavItem = {
-  to: '/p/$project/rooms';
+  to: '/p/$project/rooms' | '/p/$project/sessions';
   labelKey: string;
   icon: LucideIcon;
   permission: Permission;
@@ -44,6 +45,17 @@ const NAV: Array<{ groupKey: string; items: NavItem[] }> = [
         to: '/p/$project/rooms',
         labelKey: 'nav.rooms',
         icon: LayoutGrid,
+        permission: 'rooms:read',
+      },
+    ],
+  },
+  {
+    groupKey: 'nav.history',
+    items: [
+      {
+        to: '/p/$project/sessions',
+        labelKey: 'nav.sessions',
+        icon: History,
         permission: 'rooms:read',
       },
     ],
@@ -231,18 +243,15 @@ function UserMenu() {
 function LiveRoomCount({ project }: { project: string }) {
   const { t } = useTranslation();
   const can = useCan('rooms:read');
-  const { data } = useQuery({
-    queryKey: roomsKey(project),
-    queryFn: () => api<{ items: RoomDto[] }>(projectPath(project, '/rooms')),
-    enabled: can,
-  });
+  const rooms = useRooms(project);
+  const data = can ? rooms.data : undefined;
   if (!data) return null;
   return (
     <span
       className="ms-auto rounded-full bg-surface-3 px-1.5 text-[12px] tabular-nums text-muted"
-      aria-label={t('nav.roomsCount', { count: data.items.length })}
+      aria-label={t('nav.roomsCount', { count: data.length })}
     >
-      {data.items.length}
+      {data.length}
     </span>
   );
 }
@@ -354,7 +363,7 @@ export function AppShell({ project, children }: { project: string; children: Rea
         >
           <Menu aria-hidden className="size-4" />
         </Button>
-        <Radio aria-hidden className="size-5 text-accent" />
+        <Logo />
         <span className="hidden font-semibold sm:inline">{t('app.name')}</span>
         <ProjectSwitcher project={project} />
         <ConnectionBadge project={project} />

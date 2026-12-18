@@ -11,6 +11,8 @@ import { AppShell } from './features/shell/AppShell';
 import { NoProjects, NotFound } from './features/shell/SystemPages';
 import { RoomsPage } from './features/rooms/RoomsPage';
 import { RoomPage } from './features/rooms/RoomPage';
+import { SessionsPage } from './features/history/SessionsPage';
+import { SessionPage } from './features/history/SessionPage';
 
 const rootRoute = createRootRoute({ component: Outlet, notFoundComponent: NotFound });
 
@@ -75,9 +77,33 @@ const roomRoute = createRoute({
   },
 });
 
+const sessionsSearch = z.object({
+  range: z.enum(['24h', '7d', '30d', 'all']).catch('7d').default('7d'),
+  room: z.string().catch('').default(''),
+  identity: z.string().catch('').default(''),
+  has: z.enum(['', 'recording', 'sip', 'agent']).catch('').default(''),
+});
+const sessionsRoute = createRoute({
+  getParentRoute: () => projectRoute,
+  path: '/sessions',
+  validateSearch: sessionsSearch,
+  component: function Sessions() {
+    const { project } = projectRoute.useParams();
+    return <SessionsPage project={project} filters={sessionsRoute.useSearch()} />;
+  },
+});
+const sessionRoute = createRoute({
+  getParentRoute: () => projectRoute,
+  path: '/sessions/$id',
+  component: function Session() {
+    const { project, id } = sessionRoute.useParams();
+    return <SessionPage project={project} id={id} />;
+  },
+});
+
 const routeTree = rootRoute.addChildren([
   indexRoute,
-  projectRoute.addChildren([projectIndexRoute, roomsRoute, roomRoute]),
+  projectRoute.addChildren([projectIndexRoute, roomsRoute, roomRoute, sessionsRoute, sessionRoute]),
 ]);
 
 export const router = createRouter({ routeTree, defaultPreload: 'intent' });

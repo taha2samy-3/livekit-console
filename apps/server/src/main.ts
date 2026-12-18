@@ -14,6 +14,7 @@ import { AuditWriter } from './services/audit.js';
 import { EventsService } from './services/events.js';
 import { ProjectRegistry } from './services/projects.js';
 import { RoomService } from './services/rooms.js';
+import { SessionService } from './services/sessions.js';
 import { startJobs } from './jobs/worker.js';
 
 /** One image, three roles (doc/11 §4.1): ROLE=api | jobs | migrate (or `main.js migrate`). */
@@ -63,6 +64,7 @@ async function main() {
       sessions,
       registry,
       rooms: new RoomService({ livekit, audit }),
+      history: new SessionService(db.app, audit),
       auth: { cfg, oidc, sessions, sealer, audit },
       events: {
         bus,
