@@ -12,6 +12,12 @@ webhook:
   api_key: devkey
   urls:
     - http://127.0.0.1:3000/webhooks/livekit/0193f000-0000-7000-8000-000000000001
+# Egress, ingress and SIP talk to the server through Redis (Phase 2).
+redis:
+  address: 127.0.0.1:56379
+ingress:
+  rtmp_base_url: rtmp://127.0.0.1:1935/live
+  whip_base_url: http://127.0.0.1:58085/w
 prometheus_port: 6789
 logging:
   level: info

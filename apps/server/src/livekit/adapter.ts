@@ -1,7 +1,15 @@
 import { instruments, withSpan } from '../telemetry/index.js';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { RoomServiceClient, ServerError, WebhookReceiver } from 'livekit-server-sdk';
+import {
+  AgentDispatchClient,
+  EgressClient,
+  IngressClient,
+  RoomServiceClient,
+  ServerError,
+  SipClient,
+  WebhookReceiver,
+} from 'livekit-server-sdk';
 import { ServiceError } from '../services/errors.js';
 
 export type ConnectionCredentials = {
@@ -56,7 +64,14 @@ export function normalizeLiveKitError(err: unknown): ServiceError {
   );
 }
 
-type Clients = { room: RoomServiceClient; webhook: WebhookReceiver };
+type Clients = {
+  room: RoomServiceClient;
+  egress: EgressClient;
+  ingress: IngressClient;
+  sip: SipClient;
+  agents: AgentDispatchClient;
+  webhook: WebhookReceiver;
+};
 
 /** One set of SDK clients per connection, cached. No permission logic here (doc/01 §2.2). */
 export class LiveKitAdapter {
@@ -72,6 +87,10 @@ export class LiveKitAdapter {
     const c = {
       key,
       room: new RoomServiceClient(conn.url, conn.apiKey, secret, { requestTimeout: 10 }),
+      egress: new EgressClient(conn.url, conn.apiKey, secret, { requestTimeout: 10 }),
+      ingress: new IngressClient(conn.url, conn.apiKey, secret, { requestTimeout: 10 }),
+      sip: new SipClient(conn.url, conn.apiKey, secret, { requestTimeout: 10 }),
+      agents: new AgentDispatchClient(conn.url, conn.apiKey, secret, { requestTimeout: 10 }),
       webhook: new WebhookReceiver(conn.apiKey, secret),
     };
     this.clients.set(conn.id, c);
@@ -80,6 +99,22 @@ export class LiveKitAdapter {
 
   rooms(conn: ConnectionCredentials): RoomServiceClient {
     return this.get(conn).room;
+  }
+
+  egress(conn: ConnectionCredentials): EgressClient {
+    return this.get(conn).egress;
+  }
+
+  ingress(conn: ConnectionCredentials): IngressClient {
+    return this.get(conn).ingress;
+  }
+
+  sip(conn: ConnectionCredentials): SipClient {
+    return this.get(conn).sip;
+  }
+
+  agentDispatch(conn: ConnectionCredentials): AgentDispatchClient {
+    return this.get(conn).agents;
   }
 
   webhookReceiver(conn: ConnectionCredentials): WebhookReceiver {
