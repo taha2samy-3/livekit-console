@@ -1,0 +1,100 @@
+name: Load test
+# ChatOps: comment `/test` on a pull request (optionally `/test rooms=200`) to run the load test
+# against that PR's code. Only the repository owner can trigger it. 20 signed-in users, 500 rooms,
+# 100 SSE clients (doc/14): too heavy for a laptop, so it runs here.
+on:
+  issue_comment:
+    types: [created]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: load-test
+  cancel-in-progress: false
+
+jobs:
+  load:
+    name: Load (k6 API + SSE fan-out)
+    # A comment on a pull request, starting with /test, written by the owner.
+    if: >-
+      github.event.issue.pull_request &&
+      startsWith(github.event.comment.body, '/test') &&
+      github.event.comment.user.login == github.repository_owner
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      PR: ${{ github.event.issue.number }}
+      COMMENT: ${{ github.event.comment.body }}
+    steps:
+      - name: Say we started
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api "repos/${{ github.repository }}/issues/comments/${{ github.event.comment.id }}/reactions" -f content=rocket >/dev/null
+      - uses: actions/checkout@v7
+        with:
+          ref: refs/pull/${{ github.event.issue.number }}/head
+      - name: Read options from the comment
+        run: |
+          rooms=$(printf '%s' "$COMMENT" | grep -oE 'rooms=[0-9]+' | head -1 | cut -d= -f2)
+          echo "LOAD_ROOMS=${rooms:-500}" >> "$GITHUB_ENV"
+      - uses: jdx/mise-action@v5
+        with:
+          cache: true
+      - name: pnpm store cache
+        uses: actions/cache@v6
+        with:
+          path: ~/.local/share/pnpm/store
+          key: pnpm-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: pnpm-${{ runner.os }}-
+      - run: pnpm install --frozen-lockfile
+      - name: Start Postgres, Keycloak and LiveKit
+        run: docker compose -f deploy/dev/compose.yaml up -d --wait postgres keycloak livekit
+      - name: Migrate and start API, jobs and web
+        run: |
+          cp apps/server/.env.example apps/server/.env
+          pnpm --filter @lkc/server db:migrate
+          cd apps/server
+          ROLE=api nohup pnpm exec tsx --conditions=source --env-file=.env src/main.ts > "$RUNNER_TEMP/api.log" 2>&1 &
+          ROLE=jobs PORT=3001 nohup pnpm exec tsx --conditions=source --env-file=.env src/main.ts > "$RUNNER_TEMP/jobs.log" 2>&1 &
+          cd ../web
+          nohup pnpm exec vite --port 5173 --host 0.0.0.0 > "$RUNNER_TEMP/web.log" 2>&1 &
+          for i in $(seq 1 60); do
+            curl -fsS localhost:3000/readyz >/dev/null 2>&1 && curl -fsS localhost:5173/ >/dev/null 2>&1 && exit 0
+            sleep 2
+          done
+          echo "stack did not become ready"; tail -n 40 "$RUNNER_TEMP"/*.log; exit 1
+      - run: pnpm --filter @lkc/e2e exec playwright install --with-deps chromium
+      - run: pnpm --filter @lkc/e2e exec playwright install --with-deps chromium
+      - name: Sign in users and create rooms
+        run: pnpm --filter @lkc/e2e exec node load/prepare.mjs
+      - name: k6 (API read paths, 60 s)
+        run: docker run --rm --network host -v "$PWD/e2e/load:/load" -w /load grafana/k6:1.0.0 run --summary-export=/load/k6-summary.json api.k6.js
+      - name: SSE fan-out (100 streams)
+        run: pnpm --filter @lkc/e2e exec node load/sse.mjs | tee e2e/load/sse-result.json
+      - name: Report on the pull request
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          {
+            echo "Load test for this PR: **${{ job.status }}** (${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})"
+            echo
+            echo '```'
+            cat e2e/load/sse-result.json 2>/dev/null || echo "no SSE result"
+            echo '```'
+            node -e "try{const s=require('./e2e/load/k6-summary.json').metrics;for(const k of Object.keys(s).filter(k=>k.startsWith('http_req_duration{endpoint')))console.log(k,'p95',Math.round(s[k]['p(95)'])+'ms')}catch{console.log('no k6 summary')}"
+          } > report.md
+          gh pr comment "$PR" --body-file report.md
+      - name: Service logs
+        if: failure()
+        run: tail -n 60 "$RUNNER_TEMP"/api.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: load-results
+          path: |
+            e2e/load/k6-summary.json
+            e2e/load/sse-result.json
+          retention-days: 14
