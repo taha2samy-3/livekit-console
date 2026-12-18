@@ -46,7 +46,10 @@ export class OverviewService {
         (r) => ({ ok: true as const, rooms: r }),
         () => ({ ok: false as const, rooms: [] }),
       ),
-      instantQuery(p.connection.prometheusUrl ?? null, 'nodes'),
+      // Cluster-wide, so it says nothing about this project: only platform admins get it (IMP-016).
+      actor.permissions.has('platform:admin')
+        ? instantQuery(p.connection.prometheusUrl ?? null, 'nodes')
+        : Promise.resolve(null),
       scoped(this.db, this.scope(actor, p), (tx) =>
         tx.execute<{ sip: string; agent: string }>(sql`
           SELECT count(*) FILTER (WHERE has_sip) AS sip, count(*) FILTER (WHERE has_agent) AS agent
