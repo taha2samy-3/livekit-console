@@ -227,6 +227,7 @@ function PreferencesMenus() {
 
 function UserMenu() {
   const { t } = useTranslation();
+  const navigate = useNavigate();
   const me = useMe();
   const initials = me.name
     .split(/\s+/)
@@ -261,6 +262,14 @@ function UserMenu() {
             </p>
           </div>
           <DropdownMenu.Separator className="my-1 h-px bg-border" />
+          {me.isPlatformAdmin ? (
+            <DropdownMenu.Item
+              className={menuItem}
+              onSelect={() => void navigate({ to: '/platform' })}
+            >
+              {t('user.platform')}
+            </DropdownMenu.Item>
+          ) : null}
           <DropdownMenu.Item className={menuItem} onSelect={() => void logout()}>
             <LogOut aria-hidden className="size-4 rtl:-scale-x-100" />
             {t('user.logout')}

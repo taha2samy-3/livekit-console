@@ -9,6 +9,7 @@ import { ROLES, roleHasPermission, type Permission, type Role } from '@lkc/share
 import { buildApp } from './app.js';
 import { RoomService } from '../services/rooms.js';
 import { AuditLogService } from '../services/auditLog.js';
+import { PlatformService } from '../services/platform.js';
 import { OverviewService } from '../services/overview.js';
 import { WhereIsService } from '../services/whereIs.js';
 import { SessionService } from '../services/sessions.js';
@@ -48,7 +49,9 @@ function bodyFor(method: string, url: string): unknown {
 }
 
 const fill = (url: string, params = PARAMS) =>
-  url.replace(/:(\w+)/g, (_, k: string) => params[k] ?? k) +
+  url
+    .replace(':id/test', '00000000-0000-7000-8000-0000000000c1/test')
+    .replace(/:(\w+)/g, (_, k: string) => params[k] ?? k) +
   (url.endsWith('/whereis') ? '?q=sa' : '');
 
 let app: FastifyInstance;
@@ -69,6 +72,7 @@ beforeAll(async () => {
     auditLog: new AuditLogService(fakeSessionDb(), audit),
     whereIs: new WhereIsService(fakeSessionDb(), roomSvc, audit),
     overview: new OverviewService(fakeSessionDb(), roomSvc, audit),
+    platform: new PlatformService(new FakeRegistry(), new FakeLiveKit(), audit, null as never),
     rateLimitPerMinute: 100_000,
   });
   await app.ready();
@@ -82,6 +86,10 @@ const ROUTE_TABLE: RouteInfo[] = [
   { method: 'GET', url: '/api/v1/projects/:project/sessions', permission: 'rooms:read' },
   { method: 'GET', url: '/api/v1/projects/:project/sessions/:id', permission: 'rooms:read' },
   { method: 'GET', url: '/api/v1/projects/:project/sessions/:id/export', permission: 'rooms:read' },
+  { method: 'GET', url: '/api/v1/platform/connections', permission: 'platform:admin' },
+  { method: 'GET', url: '/api/v1/platform/projects', permission: 'platform:admin' },
+  { method: 'GET', url: '/api/v1/platform/health', permission: 'platform:admin' },
+  { method: 'POST', url: '/api/v1/platform/connections/:id/test', permission: 'platform:admin' },
   { method: 'GET', url: '/api/v1/projects/:project/overview', permission: 'rooms:read' },
   { method: 'GET', url: '/api/v1/projects/:project/overview/series', permission: 'rooms:read' },
   { method: 'GET', url: '/api/v1/projects/:project/whereis', permission: 'rooms:read' },
@@ -144,6 +152,12 @@ describe('route inventory', () => {
       rooms: new RoomService({ livekit: new FakeLiveKit(), audit: new MemoryAudit() }),
       history: new SessionService(fakeSessionDb(), new MemoryAudit()),
       auditLog: new AuditLogService(fakeSessionDb(), new MemoryAudit()),
+      platform: new PlatformService(
+        new FakeRegistry(),
+        new FakeLiveKit(),
+        new MemoryAudit(),
+        null as never,
+      ),
       overview: new OverviewService(
         fakeSessionDb(),
         new RoomService({ livekit: new FakeLiveKit(), audit: new MemoryAudit() }),

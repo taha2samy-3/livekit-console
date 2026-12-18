@@ -36,7 +36,8 @@
   },
   "user": {
     "roles": "الأدوار",
-    "logout": "تسجيل الخروج"
+    "logout": "تسجيل الخروج",
+    "platform": "المنصة"
   },
   "connection": {
     "ok": "متصل",
@@ -305,6 +306,45 @@
       "participant_connection_aborted": "انقطع اتصال {who}",
       "egress_started": "بدأ التسجيل",
       "egress_ended": "انتهى التسجيل"
+    }
+  },
+  "platform": {
+    "title": "المنصة",
+    "back": "الرجوع للوحة التحكم",
+    "system": "النظام",
+    "connections": "الاتصالات",
+    "projects": "المشاريع",
+    "noConnections": "لا توجد اتصالات مضبوطة.",
+    "test": "اختبار الاتصال",
+    "apiOk": "الـ API متاح ({ms} مللي ثانية)",
+    "apiFailed": "الـ API غير متاح",
+    "prometheus": {
+      "ok": "Prometheus متاح",
+      "unreachable": "Prometheus غير متاح",
+      "not-configured": "Prometheus غير مضبوط"
+    },
+    "modes": {
+      "shared": "مشترك",
+      "dedicated": "مخصص"
+    },
+    "database": {
+      "ok": "قاعدة البيانات سليمة",
+      "down": "قاعدة البيانات متوقفة"
+    },
+    "migrations": {
+      "up-to-date": "الـ migrations محدّثة",
+      "pending": "فيه migrations معلّقة"
+    },
+    "col": {
+      "name": "الاسم",
+      "mode": "النوع",
+      "status": "الحالة",
+      "lastWebhook": "آخر webhook",
+      "projects": "المشاريع",
+      "actions": "إجراءات",
+      "slug": "المعرّف",
+      "prefix": "بادئة الغرف",
+      "connection": "الاتصال"
     }
   }
 }
