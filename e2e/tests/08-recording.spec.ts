@@ -17,7 +17,7 @@ test('8. record a participant with a preset, then play and download it', async (
   // 1. Storage target, then "Test" really writes to the bucket.
   await page.getByRole('button', { name: 'Add storage target' }).first().click();
   const dlg = page.getByRole('dialog');
-  await dlg.getByLabel('Name').fill(target);
+  await dlg.getByLabel('Name', { exact: true }).fill(target);
   await dlg.getByLabel('Bucket').fill('recordings');
   await dlg.getByLabel('Endpoint').fill('http://127.0.0.1:59000');
   await dlg.getByLabel(/Path-style/).check();
@@ -50,9 +50,9 @@ test('8. record a participant with a preset, then play and download it', async (
     await page.goto(`/p/${PROJECT}/egress`);
     await page.getByRole('button', { name: 'Start egress' }).click();
     const wiz = page.getByRole('dialog');
-    await wiz.getByLabel('Preset').selectOption({ label: preset });
-    await wiz.getByLabel('Room').fill(room);
-    await wiz.getByLabel('Participant identity').fill('rec-bot');
+    await wiz.getByLabel('Preset', { exact: true }).selectOption({ label: preset });
+    await wiz.getByLabel('Room', { exact: true }).fill(room);
+    await wiz.getByLabel('Participant identity', { exact: true }).fill('rec-bot');
     await wiz.getByRole('button', { name: 'Start egress' }).click();
     await expect(wiz).toBeHidden();
     const active = page.getByRole('row', { name: new RegExp(room) });

@@ -14,14 +14,14 @@ test('9. an RTMP ingress brings a stream into the room', async ({ page }) => {
 
   await page.getByRole('button', { name: 'New ingress' }).first().click();
   const dlg = page.getByRole('dialog');
-  await dlg.getByLabel('Name').fill(name);
-  await dlg.getByLabel('Room').fill(room);
-  await dlg.getByLabel('Participant identity').fill(name);
+  await dlg.getByLabel('Name', { exact: true }).fill(name);
+  await dlg.getByLabel('Room', { exact: true }).fill(room);
+  await dlg.getByLabel('Participant identity', { exact: true }).fill(name);
   await dlg.getByRole('button', { name: 'New ingress' }).click();
 
   // The key is shown once, next to the server URL.
   const ready = page.getByRole('dialog', { name: 'Ingress ready' });
-  const key = await ready.getByLabel('Stream key').inputValue();
+  const key = await ready.getByLabel('Stream key', { exact: true }).inputValue();
   expect(key.length).toBeGreaterThan(8);
   await ready.getByRole('button', { name: 'Done' }).click();
 
