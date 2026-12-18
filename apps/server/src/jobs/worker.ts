@@ -6,6 +6,8 @@ import type { LiveKitAdapter } from '../livekit/adapter.js';
 import type { AuditWriter } from '../services/audit.js';
 import type { ProjectRegistry } from '../services/projects.js';
 import type { SessionStore } from '../auth/sessions.js';
+import { KeycloakAdmin } from '../auth/keycloakAdmin.js';
+import { Deprovisioner } from '../services/deprovision.js';
 import { reconcileRooms, runRetention } from './reconcile.js';
 
 export type JobDeps = {
@@ -44,6 +46,28 @@ export async function startJobs(d: JobDeps): Promise<() => Promise<void>> {
     { name: 'retention', cron: '17 3 * * *', run: () => runRetention(d.db.systemPool, d.log) },
     { name: 'purge-sessions', cron: '*/30 * * * *', run: () => d.sessions.purgeExpired() },
   ];
+
+  // Deprovisioning layers 4 and 5 (doc/02 §5). Needs the Keycloak service account; without it
+  // the jobs are skipped loudly, because users removed from Keycloak would stay in rooms.
+  const { KEYCLOAK_ADMIN_URL: url, KEYCLOAK_REALM: realm } = d.cfg;
+  const { KEYCLOAK_ADMIN_CLIENT_ID: clientId, KEYCLOAK_ADMIN_CLIENT_SECRET: clientSecret } = d.cfg;
+  if (url && realm && clientId && clientSecret) {
+    const dep = new Deprovisioner({
+      pool: d.db.systemPool,
+      registry: d.registry,
+      livekit: d.livekit,
+      sessions: d.sessions,
+      audit: d.audit,
+      keycloak: new KeycloakAdmin({ baseUrl: url, realm, clientId, clientSecret }),
+      log: d.log,
+    });
+    jobs.push(
+      { name: 'deprovision-poll', cron: '* * * * *', run: () => dep.pollEvents() },
+      { name: 'deprovision-reconcile', cron: '*/5 * * * *', run: () => dep.reconcile() },
+    );
+  } else {
+    d.log.warn('Keycloak admin credentials not set: deprovisioning jobs are DISABLED');
+  }
 
   for (const job of jobs) {
     await boss.createQueue(job.name);
