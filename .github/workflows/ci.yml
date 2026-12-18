@@ -120,6 +120,12 @@ jobs:
       - name: Service logs
         if: failure()
         run: |
+          echo "== webhook events =="
+          docker compose -f deploy/dev/compose.yaml exec -T postgres psql -U postgres -d console -c "select event, processed_at is not null as done, left(coalesce(error,''),120) as error, count(*) from webhook_events group by 1,2,3 order by 1"
+          echo "== keycloak admin token =="
+          T=$(curl -s -d grant_type=client_credentials -d client_id=livekit-console-admin -d client_secret=dev-admin-secret http://localhost:58080/realms/livekit-dev/protocol/openid-connect/token | jq -r .access_token)
+          echo "$T" | cut -d. -f2 | tr '_-' '/+' | base64 -d 2>/dev/null | jq -c '{iss,azp,sub,resource_access,realm_access}' || true
+          curl -s -o /dev/null -w "admin users status: %{http_code}\n" -H "authorization: Bearer $T" "http://localhost:58080/admin/realms/livekit-dev/users?max=1"
           tail -n 40 "$RUNNER_TEMP"/api.log "$RUNNER_TEMP"/web.log
           echo "== jobs (errors, warnings, deprovision) =="
           grep -E '"level":(40|50)|deprovision' "$RUNNER_TEMP"/jobs.log | grep -v '"msg":"job run"' | tail -n 40
