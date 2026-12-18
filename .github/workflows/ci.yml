@@ -81,3 +81,59 @@ jobs:
         run: |
           test "$(docker run --rm --entrypoint id lkc-server:ci -u)" != "0"
           docker run --rm --entrypoint node lkc-server:ci -e "require('node:fs').accessSync('drizzle/0001_foundation.sql'); require('node:fs').accessSync('dist/main.js')"
+
+  e2e:
+    name: E2E (Playwright, real Keycloak + LiveKit)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: jdx/mise-action@v5
+        with:
+          cache: true
+      - name: pnpm store cache
+        uses: actions/cache@v6
+        with:
+          path: ~/.local/share/pnpm/store
+          key: pnpm-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: pnpm-${{ runner.os }}-
+      - run: pnpm install --frozen-lockfile
+      - name: Start Postgres, Keycloak and LiveKit
+        run: docker compose -f deploy/dev/compose.yaml up -d --wait postgres keycloak livekit
+      - name: Migrate and start API, jobs and web
+        run: |
+          cp apps/server/.env.example apps/server/.env
+          pnpm --filter @lkc/server db:migrate
+          cd apps/server
+          ROLE=api nohup pnpm exec tsx --conditions=source --env-file=.env src/main.ts > "$RUNNER_TEMP/api.log" 2>&1 &
+          ROLE=jobs PORT=3001 nohup pnpm exec tsx --conditions=source --env-file=.env src/main.ts > "$RUNNER_TEMP/jobs.log" 2>&1 &
+          cd ../web
+          nohup pnpm exec vite --port 5173 --host 0.0.0.0 > "$RUNNER_TEMP/web.log" 2>&1 &
+          for i in $(seq 1 60); do
+            curl -fsS localhost:3000/readyz >/dev/null 2>&1 && curl -fsS localhost:5173/ >/dev/null 2>&1 && exit 0
+            sleep 2
+          done
+          echo "stack did not become ready"; tail -n 40 "$RUNNER_TEMP"/*.log; exit 1
+      - run: pnpm --filter @lkc/e2e exec playwright install --with-deps chromium
+      - run: docker pull livekit/livekit-cli:v3.0.2
+      - run: pnpm --filter @lkc/e2e e2e
+      - name: Service logs
+        if: failure()
+        run: |
+          echo "== webhook events =="
+          docker compose -f deploy/dev/compose.yaml exec -T postgres psql -U postgres -d console -c "select event, processed_at is not null as done, left(coalesce(error,''),120) as error, count(*) from webhook_events group by 1,2,3 order by 1"
+          echo "== keycloak admin token =="
+          T=$(curl -s -d grant_type=client_credentials -d client_id=livekit-console-admin -d client_secret=dev-admin-secret http://localhost:58080/realms/livekit-dev/protocol/openid-connect/token | jq -r .access_token)
+          echo "$T" | cut -d. -f2 | tr '_-' '/+' | base64 -d 2>/dev/null | jq -c '{iss,azp,sub,resource_access,realm_access}' || true
+          curl -s -o /dev/null -w "admin users status: %{http_code}\n" -H "authorization: Bearer $T" "http://localhost:58080/admin/realms/livekit-dev/users?max=1"
+          tail -n 40 "$RUNNER_TEMP"/api.log "$RUNNER_TEMP"/web.log
+          echo "== jobs (errors, warnings, deprovision) =="
+          grep -E '"level":(40|50)|deprovision' "$RUNNER_TEMP"/jobs.log | grep -v '"msg":"job run"' | tail -n 40
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: e2e-report
+          path: |
+            e2e/playwright-report
+            e2e/test-results
+          retention-days: 7

@@ -80,6 +80,7 @@ export async function startJobs(d: JobDeps): Promise<() => Promise<void>> {
         await withSpan(`job ${job.name}`, { 'job.name': job.name }, () => job.run());
       } catch (err) {
         outcome = 'error';
+        d.log.error({ err, job: job.name }, 'job failed');
         throw err;
       } finally {
         instruments.jobRuns.add(1, { job: job.name, outcome });
