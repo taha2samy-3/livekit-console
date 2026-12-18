@@ -1,0 +1,216 @@
+/**
+ * P1-03 / P1-06 / P1-09 / P1-10 against a real Postgres (Testcontainers): migrations, RLS,
+ * append-only audit, bootstrap, webhook pipeline and reconcile-rooms.
+ */
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { cp, mkdtemp, appendFile } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { sql } from 'drizzle-orm';
+import { ParticipantInfo, ParticipantInfo_Kind, Room, WebhookEvent } from '@livekit/protocol';
+import type { WebhookEvent as SdkWebhookEvent } from 'livekit-server-sdk';
+
+/** The SDK narrows `event` to a union of names; the protocol class uses string. */
+const sdk = (e: WebhookEvent) => e as unknown as SdkWebhookEvent;
+import { scoped } from './client.js';
+import { migrate, MIGRATIONS_DIR } from './migrate.js';
+import { applyBootstrap } from '../bootstrap/connections.js';
+import { ProjectRegistry } from '../services/projects.js';
+import { WebhookPipeline } from '../events/webhooks.js';
+import { reconcileRooms } from '../jobs/reconcile.js';
+import { AuditWriter } from '../services/audit.js';
+import { systemActor } from '../auth/actor.js';
+import { FakeLiveKit, silentLog } from '../test/fakes.js';
+import { startTestPg, type TestPg } from '../test/pg.js';
+
+/** Events must fall inside an existing monthly partition, so use the current time. */
+const NOW_S = BigInt(Math.floor(Date.now() / 1000));
+const CONN_ID = '00000000-0000-7000-8000-0000000000c1'; // same id FakeLiveKit / fakes use
+let pg: TestPg;
+let registry: ProjectRegistry;
+let support: string;
+let sales: string;
+
+beforeAll(async () => {
+  pg = await startTestPg();
+  await applyBootstrap(pg.dbs.system, {
+    connections: [
+      {
+        id: CONN_ID,
+        name: 'test',
+        url: 'http://lk.invalid',
+        apiKey: 'k',
+        apiSecretRef: 'X',
+        mode: 'shared',
+      },
+    ],
+    projects: [
+      { slug: 'support', name: 'Support', connection: 'test', default: false },
+      { slug: 'sales', name: 'Sales', connection: 'test', default: false },
+    ],
+  });
+  registry = new ProjectRegistry(pg.dbs.system, 0);
+  const all = await registry.all();
+  support = all.find((p) => p.slug === 'support')!.id;
+  sales = all.find((p) => p.slug === 'sales')!.id;
+});
+afterAll(() => pg?.stop());
+
+describe('migrations (R12)', () => {
+  it('re-running is a no-op', async () => {
+    await expect(migrate(pg.url('console_migrate'))).resolves.toContain('0001_foundation.sql');
+  });
+
+  it('fails when an applied migration was edited', async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'mig-'));
+    await cp(MIGRATIONS_DIR, dir, { recursive: true });
+    await appendFile(path.join(dir, '0001_foundation.sql'), '\n-- edited\n');
+    await expect(migrate(pg.url('console_migrate'), undefined, dir)).rejects.toThrow(
+      /changed after it was applied/,
+    );
+  });
+
+  it('bootstrap sets the room prefix and keycloak group', async () => {
+    const p = (await registry.all()).find((x) => x.slug === 'support')!;
+    expect(p.roomPrefix).toBe('support--');
+    expect(p.keycloakGroup).toBe('/projects/support');
+  });
+});
+
+describe('row-level security (doc/08 §4)', () => {
+  beforeAll(async () => {
+    await pg.dbs.systemPool.query(
+      `INSERT INTO room_sessions (project_id, connection_id, room_sid, room_name, started_at)
+       VALUES ($1, $3, 'RM_rls_a', 'support--a', now()), ($2, $3, 'RM_rls_b', 'sales--b', now())`,
+      [support, sales, CONN_ID],
+    );
+  });
+
+  const names = (rows: { rows: Array<Record<string, unknown>> }) =>
+    rows.rows.map((r) => r.room_name).sort();
+  const q = sql`SELECT room_name FROM room_sessions WHERE room_sid LIKE 'RM_rls_%'`;
+
+  it('a project member only sees its own rows', async () => {
+    const res = await scoped(pg.dbs.app, { projectIds: [support], isPlatformAdmin: false }, (tx) =>
+      tx.execute(q),
+    );
+    expect(names(res)).toEqual(['support--a']);
+  });
+
+  it('no scope → nothing', async () => {
+    expect(names(await pg.dbs.app.execute(q))).toEqual([]);
+  });
+
+  it('platform admin sees all', async () => {
+    const res = await scoped(pg.dbs.app, { projectIds: [], isPlatformAdmin: true }, (tx) =>
+      tx.execute(q),
+    );
+    expect(names(res)).toEqual(['sales--b', 'support--a']);
+  });
+
+  it('the app role cannot write history directly', async () => {
+    await expect(
+      pg.dbs.appPool.query(`UPDATE room_sessions SET room_name = 'x' WHERE room_sid = 'RM_rls_a'`),
+    ).rejects.toThrow(/permission denied/);
+  });
+});
+
+describe('audit_log is append-only', () => {
+  it('app and jobs roles can insert but never update or delete', async () => {
+    const audit = new AuditWriter(pg.dbs.system, silentLog);
+    await audit.write({
+      actor: systemActor('test'),
+      projectId: support,
+      action: 'test.action',
+      result: 'success',
+      details: { apiSecret: 's3cr3t', n: 1 },
+    });
+    const { rows } = await pg.dbs.systemPool.query(
+      `SELECT details FROM audit_log WHERE action = 'test.action'`,
+    );
+    expect(rows[0].details).toEqual({ apiSecret: '[redacted]', n: 1 });
+    for (const pool of [pg.dbs.appPool, pg.dbs.systemPool]) {
+      await expect(pool.query(`UPDATE audit_log SET action = 'x'`)).rejects.toThrow(
+        /permission denied/,
+      );
+      await expect(pool.query(`DELETE FROM audit_log`)).rejects.toThrow(/permission denied/);
+    }
+  });
+});
+
+describe('webhook pipeline (P1-09)', () => {
+  const pipeline = () =>
+    new WebhookPipeline(pg.dbs.systemPool, registry, new FakeLiveKit(), silentLog);
+  const room = new Room({ sid: 'RM_wh', name: 'support--ticket-9', creationTime: NOW_S });
+  const ev = (id: string, event: string, extra: Partial<WebhookEvent> = {}) =>
+    sdk(new WebhookEvent({ id, event, room, createdAt: NOW_S + 10n, ...extra }));
+
+  it('stores, maps to the project, builds history and dedupes', async () => {
+    const p = pipeline();
+    const joined = ev('EV_2', 'participant_joined', {
+      participant: new ParticipantInfo({
+        sid: 'PA_9',
+        identity: '0193f001-0000-7000-8000-000000000009',
+        kind: ParticipantInfo_Kind.AGENT,
+      }),
+    });
+    expect((await p.ingest(CONN_ID, ev('EV_1', 'room_started'), {})).status).toBe('stored');
+    expect((await p.ingest(CONN_ID, joined, {})).status).toBe('stored');
+    expect((await p.ingest(CONN_ID, joined, {})).status).toBe('duplicate');
+
+    const { rows: errs } = await pg.dbs.systemPool.query(
+      `SELECT event, error FROM webhook_events WHERE event_id IN ('EV_1', 'EV_2') AND error IS NOT NULL`,
+    );
+    expect(errs).toEqual([]);
+    const { rows: rs } = await pg.dbs.systemPool.query(
+      `SELECT * FROM room_sessions WHERE room_sid = 'RM_wh'`,
+    );
+    expect(rs[0]).toMatchObject({ project_id: support, peak_participants: 1, has_agent: true });
+    const { rows: ps } = await pg.dbs.systemPool.query(
+      `SELECT * FROM participant_sessions WHERE participant_sid = 'PA_9'`,
+    );
+    expect(ps[0]).toMatchObject({ kind: 'agent', kc_sub: '0193f001-0000-7000-8000-000000000009' });
+
+    await p.ingest(CONN_ID, ev('EV_3', 'room_finished'), {});
+    const { rows: done } = await pg.dbs.systemPool.query(
+      `SELECT r.ended_reason, p.left_reason FROM room_sessions r JOIN participant_sessions p ON p.room_session_id = r.id WHERE r.room_sid = 'RM_wh'`,
+    );
+    expect(done[0]).toEqual({ ended_reason: 'finished', left_reason: 'reconciled' });
+  });
+
+  it('a room without a known prefix is stored unassigned', async () => {
+    const r = await pipeline().ingest(
+      CONN_ID,
+      sdk(
+        new WebhookEvent({
+          id: 'EV_x',
+          event: 'room_started',
+          room: new Room({ sid: 'RM_x', name: 'loose' }),
+        }),
+      ),
+      {},
+    );
+    expect(r).toMatchObject({ status: 'stored', projectId: null });
+  });
+});
+
+describe('reconcile-rooms (P1-10)', () => {
+  it('closes sessions whose room is gone and opens live rooms we missed', async () => {
+    await pg.dbs.systemPool.query(
+      `INSERT INTO room_sessions (project_id, connection_id, room_sid, room_name, started_at) VALUES ($1, $2, 'RM_gone', 'support--gone', now())`,
+      [support, CONN_ID],
+    );
+    // FakeLiveKit reports support--r1 (RM_support) and sales--r1 (RM_sales) as live.
+    const res = await reconcileRooms({
+      pool: pg.dbs.systemPool,
+      registry,
+      livekit: new FakeLiveKit(),
+      log: silentLog,
+    });
+    expect(res.opened).toBe(2);
+    const { rows } = await pg.dbs.systemPool.query(
+      `SELECT ended_reason FROM room_sessions WHERE room_sid = 'RM_gone'`,
+    );
+    expect(rows[0].ended_reason).toBe('reconciled');
+  });
+});

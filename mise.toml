@@ -1,0 +1,27 @@
+# Toolchain for the LiveKit Console. Run `mise install` once, then `mise run setup`.
+[tools]
+node = "24.22.0"
+pnpm = "10.34.7"
+
+[env]
+_.path = ["./node_modules/.bin"]
+
+[tasks.setup]
+description = "Install dependencies"
+run = "pnpm install"
+
+[tasks.up]
+description = "Start the dev stack (Postgres, Keycloak, LiveKit, MinIO, OTel collector, Jaeger)"
+run = "docker compose -f deploy/dev/compose.yaml up -d --wait"
+
+[tasks.down]
+description = "Stop the dev stack (keeps volumes)"
+run = "docker compose -f deploy/dev/compose.yaml down"
+
+[tasks.dev]
+description = "Start the dev stack, migrate, and run server + web in watch mode"
+run = "pnpm dev"
+
+[tasks.check]
+description = "Lint, typecheck and test everything"
+run = "pnpm lint && pnpm typecheck && pnpm test"

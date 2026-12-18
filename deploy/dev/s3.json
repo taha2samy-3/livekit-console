@@ -1,0 +1,9 @@
+{
+  "identities": [
+    {
+      "name": "console-dev",
+      "credentials": [{ "accessKey": "console-dev", "secretKey": "console-dev-secret" }],
+      "actions": ["Admin", "Read", "Write", "List", "Tagging"]
+    }
+  ]
+}

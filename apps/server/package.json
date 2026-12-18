@@ -1,0 +1,38 @@
+{
+  "name": "@lkc/server",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch --conditions=source --env-file-if-exists=.env src/main.ts",
+    "build": "tsc -p tsconfig.build.json",
+    "start": "node dist/main.js",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --project unit",
+    "test:integration": "vitest run --project integration",
+    "db:migrate": "tsx --conditions=source --env-file-if-exists=.env src/main.ts migrate"
+  },
+  "dependencies": {
+    "@fastify/cookie": "^11.1.6",
+    "@fastify/rate-limit": "^11.3.0",
+    "@livekit/protocol": "1.56.0",
+    "@lkc/shared": "workspace:*",
+    "drizzle-orm": "^0.45.4",
+    "fastify": "^5.12.10",
+    "fastify-plugin": "^6.0.1",
+    "jose": "^6.3.1",
+    "livekit-server-sdk": "^2.21.0",
+    "openid-client": "^6.9.1",
+    "pg": "^8.23.1",
+    "pg-boss": "^12.43.0",
+    "pino": "^10.4.0",
+    "yaml": "^2.9.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@testcontainers/postgresql": "^12.2.3",
+    "@types/pg": "^8.15.0",
+    "pino-pretty": "^13.2.0",
+    "tsx": "^4.23.16"
+  }
+}

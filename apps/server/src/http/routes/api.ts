@@ -1,0 +1,178 @@
+import type { FastifyInstance, FastifyRequest } from 'fastify';
+import { z } from 'zod';
+import {
+  createRoomSchema,
+  identitySchema,
+  muteTrackSchema,
+  projectSlugSchema,
+  roomNameSchema,
+  trackSidSchema,
+  updateParticipantSchema,
+  updateRoomMetadataSchema,
+  type MeResponse,
+} from '@lkc/shared';
+import type { ProjectRegistry } from '../../services/projects.js';
+import type { RoomService } from '../../services/rooms.js';
+import { requireActor } from '../auth-plugin.js';
+
+export type ApiDeps = { registry: ProjectRegistry; rooms: RoomService };
+
+const projectParams = z.object({ project: projectSlugSchema });
+const roomParams = projectParams.extend({ room: roomNameSchema });
+const participantParams = roomParams.extend({ identity: identitySchema });
+const trackParams = participantParams.extend({ trackSid: trackSidSchema });
+
+/**
+ * REST /api/v1 (doc/09). Routes only parse input, resolve the actor and project, and call a
+ * service (R2). Project resolution returns 404 for non-members before any service is reached.
+ */
+export async function apiRoutes(app: FastifyInstance, d: ApiDeps) {
+  async function ctx<T extends z.ZodType>(req: FastifyRequest, schema: T) {
+    const actor = requireActor(req);
+    const params = schema.parse(req.params) as z.infer<T> & { project: string };
+    const project = await d.registry.resolveForActor(actor, params.project);
+    return { actor, project, params };
+  }
+
+  app.get(
+    '/api/v1/me',
+    { config: { permission: 'authenticated' } },
+    async (req): Promise<MeResponse> => {
+      const actor = requireActor(req);
+      const projects = await d.registry.listForActor(actor);
+      return {
+        sub: actor.sub,
+        name: actor.name,
+        ...(actor.email ? { email: actor.email } : {}),
+        roles: actor.roles,
+        permissions: [...actor.permissions].sort(),
+        projects: projects.map((p) => ({
+          slug: p.slug,
+          name: p.name,
+          connection: { id: p.connection.id, name: p.connection.name },
+        })),
+        isPlatformAdmin: actor.isPlatformAdmin,
+        // Bearer callers have no session and need no CSRF token.
+        csrfToken: req.authSession?.row.csrfToken ?? '',
+        sessionExpiresAt: (req.authSession?.row.expiresAt ?? new Date()).toISOString(),
+      };
+    },
+  );
+
+  // ───── Rooms ─────
+  app.get(
+    '/api/v1/projects/:project/rooms',
+    { config: { permission: 'rooms:read' } },
+    async (req) => {
+      const { actor, project } = await ctx(req, projectParams);
+      return { items: await d.rooms.list(actor, project), nextCursor: null };
+    },
+  );
+
+  app.post(
+    '/api/v1/projects/:project/rooms',
+    { config: { permission: 'rooms:write' } },
+    async (req, reply) => {
+      const { actor, project } = await ctx(req, projectParams);
+      const room = await d.rooms.create(actor, project, createRoomSchema.parse(req.body));
+      return reply.status(201).send(room);
+    },
+  );
+
+  app.get(
+    '/api/v1/projects/:project/rooms/:room',
+    { config: { permission: 'rooms:read' } },
+    async (req) => {
+      const { actor, project, params } = await ctx(req, roomParams);
+      return d.rooms.get(actor, project, params.room);
+    },
+  );
+
+  app.delete(
+    '/api/v1/projects/:project/rooms/:room',
+    { config: { permission: 'rooms:write' } },
+    async (req, reply) => {
+      const { actor, project, params } = await ctx(req, roomParams);
+      await d.rooms.end(actor, project, params.room);
+      return reply.status(204).send();
+    },
+  );
+
+  app.patch(
+    '/api/v1/projects/:project/rooms/:room/metadata',
+    { config: { permission: 'rooms:write' } },
+    async (req) => {
+      const { actor, project, params } = await ctx(req, roomParams);
+      return d.rooms.updateMetadata(
+        actor,
+        project,
+        params.room,
+        updateRoomMetadataSchema.parse(req.body).metadata,
+      );
+    },
+  );
+
+  // ───── Participants ─────
+  app.get(
+    '/api/v1/projects/:project/rooms/:room/participants',
+    { config: { permission: 'rooms:read' } },
+    async (req) => {
+      const { actor, project, params } = await ctx(req, roomParams);
+      return {
+        items: await d.rooms.listParticipants(actor, project, params.room),
+        nextCursor: null,
+      };
+    },
+  );
+
+  app.get(
+    '/api/v1/projects/:project/rooms/:room/participants/:identity',
+    { config: { permission: 'rooms:read' } },
+    async (req) => {
+      const { actor, project, params } = await ctx(req, participantParams);
+      return d.rooms.getParticipant(actor, project, params.room, params.identity);
+    },
+  );
+
+  app.delete(
+    '/api/v1/projects/:project/rooms/:room/participants/:identity',
+    { config: { permission: 'participants:write' } },
+    async (req, reply) => {
+      const { actor, project, params } = await ctx(req, participantParams);
+      await d.rooms.removeParticipant(actor, project, params.room, params.identity);
+      return reply.status(204).send();
+    },
+  );
+
+  app.patch(
+    '/api/v1/projects/:project/rooms/:room/participants/:identity',
+    { config: { permission: 'participants:write' } },
+    async (req) => {
+      const { actor, project, params } = await ctx(req, participantParams);
+      return d.rooms.updateParticipant(
+        actor,
+        project,
+        params.room,
+        params.identity,
+        updateParticipantSchema.parse(req.body),
+      );
+    },
+  );
+
+  app.post(
+    '/api/v1/projects/:project/rooms/:room/participants/:identity/tracks/:trackSid/mute',
+    { config: { permission: 'participants:write' } },
+    async (req) => {
+      const { actor, project, params } = await ctx(req, trackParams);
+      const { muted } = muteTrackSchema.parse(req.body);
+      return d.rooms.muteTrack(
+        actor,
+        project,
+        params.room,
+        params.identity,
+        params.trackSid,
+        muted,
+      );
+    },
+  );
+}
