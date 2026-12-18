@@ -70,7 +70,7 @@ jobs:
       - name: Sign in users and create rooms
         run: pnpm --filter @lkc/e2e exec node load/prepare.mjs
       - name: k6 (API read paths, 60 s)
-        run: docker run --rm --network host -v "$PWD/e2e/load:/load" -w /load grafana/k6:1.0.0 run --summary-export=/load/k6-summary.json api.k6.js
+        run: docker run --rm --user "$(id -u):$(id -g)" --network host -v "$PWD/e2e/load:/load" -w /load grafana/k6:1.0.0 run --summary-export=/load/k6-summary.json api.k6.js
       - name: SSE fan-out (100 streams)
         run: pnpm --filter @lkc/e2e exec node load/sse.mjs | tee e2e/load/sse-result.json
       - name: Report on the pull request
