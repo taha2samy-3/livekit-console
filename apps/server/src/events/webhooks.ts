@@ -1,0 +1,323 @@
+import { DisconnectReason, ParticipantInfo_Kind } from '@livekit/protocol';
+import type { WebhookEvent } from 'livekit-server-sdk';
+import type pg from 'pg';
+import type { Logger } from 'pino';
+import type { LiveKitAdapter } from '../livekit/adapter.js';
+import { participantKind, trackDto } from '../livekit/dto.js';
+import type { ProjectContext, ProjectRegistry } from '../services/projects.js';
+import { fromLiveKitRoom, resolveProjectForRoom } from '../services/roomScope.js';
+import { EventBus, type LiveEvent } from './bus.js';
+
+export type WebhookResult =
+  | { status: 'stored'; eventId: string; projectId: string | null }
+  | { status: 'duplicate'; eventId: string }
+  | { status: 'unknown-connection' }
+  | { status: 'invalid-signature' };
+
+/** LiveKit webhook name → SSE event type (doc/09 §3). */
+export const LIVE_EVENT_TYPE: Record<string, string> = {
+  room_started: 'room.started',
+  room_finished: 'room.finished',
+  participant_joined: 'participant.joined',
+  participant_left: 'participant.left',
+  participant_connection_aborted: 'participant.left',
+  track_published: 'track.published',
+  track_unpublished: 'track.unpublished',
+  egress_started: 'egress.updated',
+  egress_updated: 'egress.updated',
+  egress_ended: 'egress.updated',
+  ingress_started: 'ingress.updated',
+  ingress_ended: 'ingress.updated',
+};
+
+function eventTime(e: WebhookEvent): Date {
+  const s = Number(e.createdAt ?? 0n);
+  return s > 0 ? new Date(s * 1000) : new Date();
+}
+
+export function leftReason(e: WebhookEvent): 'left' | 'aborted' | 'removed' {
+  if (e.event === 'participant_connection_aborted') return 'aborted';
+  const r = e.participant?.disconnectReason;
+  return r === DisconnectReason.PARTICIPANT_REMOVED || r === DisconnectReason.ROOM_DELETED
+    ? 'removed'
+    : 'left';
+}
+
+/** Short DTO for browsers: never the room prefix (R6), never the full payload. */
+export function liveEventData(e: WebhookEvent, project: ProjectContext): Record<string, unknown> {
+  const room = e.room?.name ?? e.egressInfo?.roomName ?? e.ingressInfo?.roomName;
+  return {
+    ...(room ? { room: fromLiveKitRoom(project, room) } : {}),
+    ...(e.room ? { numParticipants: e.room.numParticipants } : {}),
+    ...(e.participant
+      ? {
+          participant: {
+            identity: e.participant.identity,
+            name: e.participant.name,
+            kind: participantKind(e.participant.kind),
+          },
+        }
+      : {}),
+    ...(e.event.startsWith('participant_') && e.event !== 'participant_joined'
+      ? { reason: leftReason(e) }
+      : {}),
+    ...(e.track
+      ? {
+          track: {
+            sid: e.track.sid,
+            source: trackDto(e.track).source,
+            type: trackDto(e.track).type,
+          },
+        }
+      : {}),
+    ...(e.egressInfo ? { egress: { id: e.egressInfo.egressId, status: e.egressInfo.status } } : {}),
+  };
+}
+
+/**
+ * Event Pipeline (doc/01 §3.3, P1-09): verify → dedupe → store → map to project → history → SSE.
+ * Runs on the system pool (BYPASSRLS): webhooks are not user requests. History processing errors
+ * are stored on the event row and never fail the webhook (LiveKit would retry forever).
+ */
+export class WebhookPipeline {
+  constructor(
+    private readonly pool: pg.Pool,
+    private readonly registry: ProjectRegistry,
+    private readonly livekit: LiveKitAdapter,
+    private readonly log: Logger,
+  ) {}
+
+  async receive(
+    connectionId: string,
+    body: string,
+    authHeader: string | undefined,
+  ): Promise<WebhookResult> {
+    const conn = await this.registry.connection(connectionId).catch(() => undefined);
+    if (!conn) return { status: 'unknown-connection' };
+
+    let event: WebhookEvent;
+    try {
+      event = await this.livekit.webhookReceiver(conn).receive(body, authHeader);
+    } catch (err) {
+      this.log.warn({ err, connectionId }, 'webhook signature verification failed');
+      return { status: 'invalid-signature' };
+    }
+    return this.ingest(conn.id, event, JSON.parse(body) as Record<string, unknown>);
+  }
+
+  /** Store + process an already-verified event. Also used by "send test event" (Phase 2). */
+  async ingest(
+    connectionId: string,
+    event: WebhookEvent,
+    payload: Record<string, unknown>,
+  ): Promise<WebhookResult> {
+    const roomName =
+      event.room?.name ?? event.egressInfo?.roomName ?? event.ingressInfo?.roomName ?? null;
+    const projects = await this.registry.onConnection(connectionId);
+    const project = roomName ? resolveProjectForRoom(projects, roomName) : undefined;
+
+    const client = await this.pool.connect();
+    try {
+      await client.query('BEGIN');
+      const fresh = await client.query(
+        'INSERT INTO webhook_event_keys (connection_id, event_id) VALUES ($1, $2) ON CONFLICT DO NOTHING RETURNING 1',
+        [connectionId, event.id],
+      );
+      if (fresh.rowCount === 0) {
+        await client.query('ROLLBACK');
+        return { status: 'duplicate', eventId: event.id };
+      }
+      const at = eventTime(event);
+      const { rows } = await client.query<{ id: string }>(
+        `INSERT INTO webhook_events (connection_id, event_id, event, room_name, project_id, payload, received_at)
+         VALUES ($1, $2, $3, $4, $5, $6, now()) RETURNING id`,
+        [connectionId, event.id, event.event, roomName, project?.id ?? null, payload],
+      );
+      const rowId = rows[0]!.id;
+      await client.query(
+        'UPDATE connections SET last_webhook_at = now(), status = $2 WHERE id = $1',
+        [connectionId, 'ok'],
+      );
+
+      let error: string | null = null;
+      if (project) {
+        await client.query('SAVEPOINT history');
+        try {
+          await this.applyHistory(client, connectionId, project, event, at);
+          await client.query('RELEASE SAVEPOINT history');
+        } catch (err) {
+          await client.query('ROLLBACK TO SAVEPOINT history');
+          error = (err as Error).message;
+          this.log.error(
+            { err, event: event.event, eventId: event.id },
+            'webhook history processing failed',
+          );
+        }
+      }
+      await client.query(
+        'UPDATE webhook_events SET processed_at = now(), error = $2 WHERE id = $1',
+        [rowId, error],
+      );
+
+      const type = LIVE_EVENT_TYPE[event.event];
+      if (project && type) {
+        const live: LiveEvent = {
+          id: rowId,
+          projectId: project.id,
+          type,
+          at: at.toISOString(),
+          data: liveEventData(event, project),
+        };
+        await EventBus.publish(client, live); // NOTIFY is delivered on COMMIT
+      }
+      await client.query('COMMIT');
+      return { status: 'stored', eventId: event.id, projectId: project?.id ?? null };
+    } catch (err) {
+      await client.query('ROLLBACK').catch(() => {});
+      throw err;
+    } finally {
+      client.release();
+    }
+  }
+
+  /** room/participant/track history (doc/04 §6). */
+  private async applyHistory(
+    c: pg.PoolClient,
+    connectionId: string,
+    project: ProjectContext,
+    e: WebhookEvent,
+    at: Date,
+  ): Promise<void> {
+    const room = e.room;
+    const ensureRoomSession = async (): Promise<string | null> => {
+      if (!room?.sid) return null;
+      // Also covers a missed room_started (webhooks are not guaranteed).
+      const started =
+        Number(room.creationTime ?? 0n) > 0 ? new Date(Number(room.creationTime) * 1000) : at;
+      const { rows } = await c.query<{ id: string }>(
+        `INSERT INTO room_sessions (project_id, connection_id, room_sid, room_name, started_at, metadata)
+         VALUES ($1, $2, $3, $4, $5, $6)
+         ON CONFLICT (room_sid) DO UPDATE SET room_name = EXCLUDED.room_name
+         RETURNING id`,
+        [
+          project.id,
+          connectionId,
+          room.sid,
+          room.name,
+          started,
+          room.metadata ? { raw: room.metadata } : null,
+        ],
+      );
+      return rows[0]!.id;
+    };
+
+    switch (e.event) {
+      case 'room_started':
+        await ensureRoomSession();
+        return;
+      case 'room_finished': {
+        if (!room?.sid) return;
+        const id = await ensureRoomSession();
+        await c.query(
+          `UPDATE room_sessions SET ended_at = coalesce(ended_at, $2), ended_reason = coalesce(ended_reason, 'finished') WHERE id = $1`,
+          [id, at],
+        );
+        await c.query(
+          `UPDATE participant_sessions SET left_at = $2, left_reason = 'reconciled' WHERE room_session_id = $1 AND left_at IS NULL`,
+          [id, at],
+        );
+        return;
+      }
+      case 'participant_joined': {
+        const p = e.participant;
+        const roomSessionId = await ensureRoomSession();
+        if (!p || !roomSessionId) return;
+        const kind = participantKind(p.kind);
+        // doc/02 §5.4: identity = Keycloak sub for employees, or `kc_sub` attribute.
+        const kcSub = p.attributes?.kc_sub ?? (isUuid(p.identity) ? p.identity : null);
+        const joined = Number(p.joinedAt ?? 0n) > 0 ? new Date(Number(p.joinedAt) * 1000) : at;
+        await c.query(
+          `INSERT INTO participant_sessions
+             (project_id, room_session_id, participant_sid, identity, name, kind, kc_sub, joined_at, attributes, sip_from, sip_to)
+           SELECT $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11
+           WHERE NOT EXISTS (SELECT 1 FROM participant_sessions WHERE participant_sid = $3)`,
+          [
+            project.id,
+            roomSessionId,
+            p.sid,
+            p.identity,
+            p.name || null,
+            kind,
+            kcSub,
+            joined,
+            p.attributes && Object.keys(p.attributes).length ? p.attributes : null,
+            p.kind === ParticipantInfo_Kind.SIP
+              ? (p.attributes?.['sip.phoneNumber'] ?? null)
+              : null,
+            p.kind === ParticipantInfo_Kind.SIP
+              ? (p.attributes?.['sip.trunkPhoneNumber'] ?? null)
+              : null,
+          ],
+        );
+        await c.query(
+          `UPDATE room_sessions rs SET
+             peak_participants = greatest(rs.peak_participants,
+               (SELECT count(*) FROM participant_sessions ps WHERE ps.room_session_id = rs.id AND ps.left_at IS NULL)),
+             has_sip = rs.has_sip OR $2, has_agent = rs.has_agent OR $3
+           WHERE rs.id = $1`,
+          [roomSessionId, kind === 'sip', kind === 'agent'],
+        );
+        return;
+      }
+      case 'participant_left':
+      case 'participant_connection_aborted': {
+        const p = e.participant;
+        if (!p) return;
+        await c.query(
+          `UPDATE participant_sessions SET left_at = $2, left_reason = $3 WHERE participant_sid = $1 AND left_at IS NULL`,
+          [p.sid, at, leftReason(e)],
+        );
+        return;
+      }
+      case 'track_published':
+      case 'track_unpublished': {
+        if (!e.track || !e.participant) return;
+        const roomSessionId = await ensureRoomSession();
+        const { rows } = await c.query<{ id: string }>(
+          'SELECT id FROM participant_sessions WHERE participant_sid = $1 ORDER BY joined_at DESC LIMIT 1',
+          [e.participant.sid],
+        );
+        await c.query(
+          `INSERT INTO track_events (project_id, participant_session_id, room_session_id, track_sid, kind, source, event, at)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+          [
+            project.id,
+            rows[0]?.id ?? null,
+            roomSessionId,
+            e.track.sid,
+            trackDto(e.track).type,
+            trackDto(e.track).source,
+            e.event === 'track_published' ? 'published' : 'unpublished',
+            at,
+          ],
+        );
+        return;
+      }
+      case 'egress_started': {
+        const name = e.egressInfo?.roomName;
+        if (name) {
+          await c.query(
+            `UPDATE room_sessions SET has_recording = true WHERE connection_id = $1 AND room_name = $2 AND ended_at IS NULL`,
+            [connectionId, name],
+          );
+        }
+        return;
+      }
+      default:
+        return; // stored raw; egress/ingress details land in Phase 2
+    }
+  }
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export const isUuid = (s: string) => UUID.test(s);
