@@ -1,0 +1,74 @@
+@import 'tailwindcss';
+@import './tokens.css';
+
+/* Tailwind utilities map to semantic tokens only: bg-surface-1, text-muted, border-border … */
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface-1: var(--surface-1);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-text: var(--text);
+  --color-muted: var(--text-muted);
+  --color-disabled: var(--text-disabled);
+  --color-on-accent: var(--text-on-accent);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-subtle: var(--accent-subtle);
+  --color-focus: var(--focus-ring);
+  --color-live: var(--status-live);
+  --color-ok: var(--status-ok);
+  --color-warn: var(--status-warn);
+  --color-error: var(--status-error);
+  --color-info: var(--status-info);
+  --color-live-subtle: var(--status-live-subtle);
+  --color-ok-subtle: var(--status-ok-subtle);
+  --color-warn-subtle: var(--status-warn-subtle);
+  --color-error-subtle: var(--status-error-subtle);
+  --color-info-subtle: var(--status-info-subtle);
+  --color-danger: var(--danger);
+  --color-danger-hover: var(--danger-hover);
+  --color-on-danger: var(--text-on-danger);
+  --font-sans: 'IBM Plex Sans', 'IBM Plex Sans Arabic', system-ui, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+  --radius-control: 6px;
+  --radius-card: 10px;
+  --radius-dialog: 14px;
+}
+
+html {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.5;
+  scroll-padding-top: 4rem; /* WCAG 2.4.11: focus not hidden under the sticky top bar */
+}
+html[lang='ar'] {
+  font-family: 'IBM Plex Sans Arabic', 'IBM Plex Sans', system-ui, sans-serif;
+  line-height: 1.6;
+}
+body {
+  margin: 0;
+}
+:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+[data-theme='contrast'] * {
+  border-width: var(--border-width, 1px);
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+@media (forced-colors: active) {
+  svg {
+    forced-color-adjust: auto;
+  }
+}

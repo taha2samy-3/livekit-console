@@ -1,0 +1,167 @@
+{
+  "app": {
+    "name": "LiveKit Console",
+    "skipToContent": "تخطَّ إلى المحتوى"
+  },
+  "nav": {
+    "label": "التنقل الرئيسي",
+    "live": "مباشر",
+    "rooms": "الغرف",
+    "roomsCount": "{count, plural, zero {لا غرف مباشرة} one {غرفة مباشرة واحدة} two {غرفتان مباشرتان} few {# غرف مباشرة} many {# غرفة مباشرة} other {# غرفة مباشرة}}",
+    "collapse": "طيّ القائمة الجانبية",
+    "expand": "فتح القائمة الجانبية",
+    "openMenu": "فتح القائمة"
+  },
+  "top": {
+    "project": "المشروع",
+    "language": "اللغة",
+    "theme": "المظهر",
+    "account": "الحساب"
+  },
+  "theme": {
+    "system": "حسب النظام",
+    "light": "فاتح",
+    "dark": "داكن",
+    "contrast": "تباين عالٍ"
+  },
+  "lang": {
+    "ar": "العربية",
+    "en": "English"
+  },
+  "user": {
+    "roles": "الأدوار",
+    "logout": "تسجيل الخروج"
+  },
+  "connection": {
+    "ok": "متصل",
+    "unknown": "الحالة غير معروفة",
+    "unreachable": "غير متاح",
+    "down": "مش قادرين نوصل لـ LiveKit ({name}). البيانات المعروضة ممكن تكون قديمة، والأفعال متوقفة."
+  },
+  "live": {
+    "live": "مباشر",
+    "stale": "قديم (آخر تحديث من {seconds} ثانية)",
+    "connecting": "جارٍ الاتصال…"
+  },
+  "common": {
+    "colon": "‏: ",
+    "loading": "جارٍ التحميل…",
+    "retry": "حاول تاني",
+    "cancel": "إلغاء",
+    "close": "إغلاق",
+    "copy": "نسخ {what}",
+    "copied": "اتنسخ",
+    "requestId": "رقم الطلب: {id}",
+    "actions": "الأفعال",
+    "unknownError": "حصلت مشكلة.",
+    "dismiss": "إخفاء"
+  },
+  "time": {
+    "never": "—"
+  },
+  "system": {
+    "sessionExpiredTitle": "انتهت الجلسة",
+    "sessionExpiredBody": "سجّل الدخول تاني عشان تكمّل من نفس المكان.",
+    "loginAgain": "تسجيل الدخول تاني",
+    "noProjectsTitle": "حسابك مش عضو في أي مشروع",
+    "noProjectsBody": "كلّم الـ admin يضيفك، وابعتله رقم المستخدم بتاعك:",
+    "notFoundTitle": "الصفحة مش موجودة",
+    "notFoundBody": "الصفحة مش موجودة أو معندكش صلاحية عليها.",
+    "forbiddenTitle": "معندكش صلاحية",
+    "goHome": "الرجوع للبداية",
+    "expiringTitle": "الجلسة قربت تخلص",
+    "expiringBody": "هيتم تسجيل خروجك في أقل من دقيقتين.",
+    "staySignedIn": "خليني مسجّل"
+  },
+  "rooms": {
+    "title": "الغرف",
+    "new": "غرفة جديدة",
+    "filter": "فلترة بالاسم",
+    "emptyTitle": "مفيش غرف شغالة دلوقتي.",
+    "emptyBody": "الغرف بتظهر هنا أول ما تبدأ.",
+    "noMatch": "مفيش غرف بتطابق “{q}”.",
+    "col": {
+      "name": "الاسم",
+      "participants": "المشاركين",
+      "duration": "المدة",
+      "status": "الحالة",
+      "created": "اتعملت"
+    },
+    "recording": "بيسجّل",
+    "participantsCount": "{count, plural, zero {مفيش مشاركين} one {مشارك واحد} two {مشاركين اتنين} few {# مشاركين} many {# مشارك} other {# مشارك}}",
+    "open": "فتح",
+    "end": "إنهاء الغرفة",
+    "rowMenu": "أفعال {name}"
+  },
+  "newRoom": {
+    "title": "غرفة جديدة",
+    "name": "الاسم",
+    "nameHint": "حروف وأرقام و . _ : @ ~ - بس.",
+    "prefix": "الاسم الكامل في LiveKit: {full}",
+    "maxParticipants": "أقصى عدد مشاركين",
+    "maxParticipantsHint": "0 يعني من غير حد.",
+    "emptyTimeout": "مهلة الغرفة الفاضية (ثواني)",
+    "metadata": "Metadata (JSON)",
+    "metadataInvalid": "الـ metadata لازم تكون JSON صحيح.",
+    "nameRequired": "اكتب اسم الغرفة.",
+    "nameInvalid": "الاسم فيه حروف مش مسموحة.",
+    "create": "إنشاء الغرفة",
+    "created": "الغرفة {name} اتعملت.",
+    "errorsSummary": "صلّح الحقول المعلّمة."
+  },
+  "endRoom": {
+    "title": "إنهاء الغرفة {name}؟",
+    "body": "{count, plural, =0 {مفيش حد في الغرفة.} one {هيتطرد مشارك واحد.} two {هيتطرد مشاركين اتنين.} few {هيتطرد # مشاركين.} many {هيتطرد # مشارك.} other {هيتطرد # مشارك.}}",
+    "recording": "التسجيل الشغال هيقف.",
+    "confirmLabel": "اكتب اسم الغرفة للتأكيد",
+    "confirm": "إنهاء الغرفة",
+    "ended": "الغرفة {name} انتهت."
+  },
+  "room": {
+    "back": "الغرف",
+    "notFound": "الغرفة دي خلصت أو مش موجودة.",
+    "tabs": {
+      "participants": "المشاركين",
+      "metadata": "Metadata"
+    },
+    "metadataEmpty": "مفيش metadata.",
+    "participantsEmpty": "مفيش حد في الغرفة دي.",
+    "col": {
+      "participant": "المشارك",
+      "kind": "النوع",
+      "tracks": "التراكات",
+      "joined": "دخل"
+    }
+  },
+  "kind": {
+    "standard": "عادي",
+    "agent": "Agent",
+    "sip": "تليفون (SIP)",
+    "ingress": "Ingress",
+    "egress": "Egress",
+    "connector": "Connector",
+    "bridge": "Bridge",
+    "unknown": "غير معروف"
+  },
+  "track": {
+    "camera": "الكاميرا",
+    "microphone": "المايك",
+    "screen_share": "مشاركة الشاشة",
+    "screen_share_audio": "صوت الشاشة",
+    "unknown": "تراك",
+    "muted": "{source} مكتوم",
+    "on": "{source} شغال",
+    "mute": "كتم {source}",
+    "unmute": "إلغاء كتم {source}",
+    "mutedToast": "{source} بتاع {name} اتكتم.",
+    "unmutedToast": "{source} بتاع {name} اتلغى كتمه."
+  },
+  "participant": {
+    "menu": "أفعال {name}",
+    "remove": "طرد من الغرفة",
+    "removeTitle": "طرد {name} من الغرفة؟",
+    "removeBody": "هيتفصل دلوقتي، ومش هيقدر يرجع غير بـ token صالح.",
+    "removed": "{name} اتطرد.",
+    "identity": "Identity"
+  }
+}

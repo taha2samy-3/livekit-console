@@ -26,7 +26,15 @@ export const permissionSchema = z.enum(PERMISSIONS);
 export const projectSummarySchema = z.object({
   slug: z.string(),
   name: z.string(),
-  connection: z.object({ id: z.string(), name: z.string() }),
+  /** Shown read-only in "New room"; the server adds it (R6). */
+  roomPrefix: z.string(),
+  connection: z.object({
+    id: z.string(),
+    name: z.string(),
+    /** ok | unreachable | unknown (from webhooks and reconcile-rooms) */
+    status: z.string(),
+    lastWebhookAt: z.string().nullable(),
+  }),
 });
 export type ProjectSummary = z.infer<typeof projectSummarySchema>;
 

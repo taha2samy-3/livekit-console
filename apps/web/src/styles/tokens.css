@@ -1,0 +1,126 @@
+/*
+ * Design tokens (doc/07 §2). Components use the semantic tokens only (R7: no hex in components).
+ * Themes: light, dark, contrast (high contrast). "System" resolves to light/dark before render.
+ * Status and chart hues come from Okabe-Ito, darkened/lightened per theme for contrast.
+ * scripts/check-contrast.mjs parses this file and fails CI if any required pair is below WCAG AA.
+ */
+
+:root,
+[data-theme='light'] {
+  color-scheme: light;
+  --bg: #f5f6f8;
+  --surface-1: #ffffff;
+  --surface-2: #ffffff;
+  --surface-3: #ffffff;
+  --border: #d7dbe1;
+  --border-strong: #7a8494;
+  --text: #15181d;
+  --text-muted: #4d5663;
+  --text-disabled: #8a93a1;
+  --text-on-accent: #ffffff;
+  --accent: #0072b2;
+  --accent-hover: #005a8c;
+  --accent-subtle: #edf5fb;
+  --focus-ring: #0072b2;
+  --status-live: #9b3f72;
+  --status-ok: #00704f;
+  --status-warn: #865700;
+  --status-error: #b04400;
+  --status-info: #1d6a97;
+  --status-live-subtle: #f8eaf2;
+  --status-ok-subtle: #e2f4ee;
+  --status-warn-subtle: #fbf0dc;
+  --status-error-subtle: #fbe9df;
+  --status-info-subtle: #e4f1f9;
+  --danger: #b03a00;
+  --danger-hover: #8f2f00;
+  --text-on-danger: #ffffff;
+  --chart-1: #e69f00;
+  --chart-2: #56b4e9;
+  --chart-3: #009e73;
+  --chart-4: #8a7a00;
+  --chart-5: #0072b2;
+  --chart-6: #d55e00;
+  --chart-7: #cc79a7;
+  --chart-8: #4d5663;
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #0b0d10;
+  --surface-1: #14171c;
+  --surface-2: #1b1f26;
+  --surface-3: #232833;
+  --border: #2d333d;
+  --border-strong: #6f7a8b;
+  --text: #e6e8eb;
+  --text-muted: #a5adb9;
+  --text-disabled: #6f7a8b;
+  --text-on-accent: #0b0d10;
+  --accent: #56b4e9;
+  --accent-hover: #7fc6ef;
+  --accent-subtle: #12303f;
+  --focus-ring: #7fc6ef;
+  --status-live: #e3a0c4;
+  --status-ok: #3fc49b;
+  --status-warn: #f0b93a;
+  --status-error: #f28c50;
+  --status-info: #7fc6ef;
+  --status-live-subtle: #33202b;
+  --status-ok-subtle: #12302a;
+  --status-warn-subtle: #33280f;
+  --status-error-subtle: #3a2116;
+  --status-info-subtle: #12303f;
+  --danger: #f28c50;
+  --danger-hover: #f5a678;
+  --text-on-danger: #0b0d10;
+  --chart-1: #e69f00;
+  --chart-2: #56b4e9;
+  --chart-3: #009e73;
+  --chart-4: #f0e442;
+  --chart-5: #3d9bd6;
+  --chart-6: #d55e00;
+  --chart-7: #cc79a7;
+  --chart-8: #a5adb9;
+}
+
+/* High contrast: ≥ 7:1 text, 2px borders, no subtle backgrounds (doc/07 §3). */
+[data-theme='contrast'] {
+  color-scheme: light;
+  --bg: #ffffff;
+  --surface-1: #ffffff;
+  --surface-2: #ffffff;
+  --surface-3: #ffffff;
+  --border: #000000;
+  --border-strong: #000000;
+  --text: #000000;
+  --text-muted: #1f1f1f;
+  --text-disabled: #4a4a4a;
+  --text-on-accent: #ffffff;
+  --accent: #003e66;
+  --accent-hover: #002a45;
+  --accent-subtle: #ffffff;
+  --focus-ring: #000000;
+  --status-live: #5c1f42;
+  --status-ok: #003d2b;
+  --status-warn: #4d3200;
+  --status-error: #6b2600;
+  --status-info: #0b3b57;
+  --status-live-subtle: #ffffff;
+  --status-ok-subtle: #ffffff;
+  --status-warn-subtle: #ffffff;
+  --status-error-subtle: #ffffff;
+  --status-info-subtle: #ffffff;
+  --danger: #6b2600;
+  --danger-hover: #4a1a00;
+  --text-on-danger: #ffffff;
+  --chart-1: #8a5f00;
+  --chart-2: #0b3b57;
+  --chart-3: #003d2b;
+  --chart-4: #4d3200;
+  --chart-5: #003e66;
+  --chart-6: #6b2600;
+  --chart-7: #5c1f42;
+  --chart-8: #1f1f1f;
+  --border-width: 2px;
+}

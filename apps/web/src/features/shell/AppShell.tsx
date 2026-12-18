@@ -1,0 +1,403 @@
+import { useEffect, useState, type ReactNode } from 'react';
+import { Link, useNavigate } from '@tanstack/react-router';
+import { useTranslation } from 'react-i18next';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { DropdownMenu } from 'radix-ui';
+import {
+  AlertTriangle,
+  Check,
+  ChevronDown,
+  Contrast,
+  Languages,
+  LayoutGrid,
+  LogOut,
+  Menu,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Radio,
+  type LucideIcon,
+} from 'lucide-react';
+import type { Permission } from '@lkc/shared';
+import { LANGS, setLang, type Lang } from '../../i18n';
+import { getMe, logout, projectPath, api } from '../../lib/api';
+import { getThemePref, setThemePref, THEMES, type ThemePref } from '../../lib/theme';
+import { useCan, useMe, useProjectSummary } from '../../lib/session';
+import { roomsKey, useNow } from '../../lib/live';
+import type { RoomDto } from '@lkc/shared';
+import { Button } from '../../components/ui/Button';
+import { ConfirmDialog } from '../../components/ui/Dialog';
+import { StatusBadge } from '../../components/ui/StatusBadge';
+
+type NavItem = {
+  to: '/p/$project/rooms';
+  labelKey: string;
+  icon: LucideIcon;
+  permission: Permission;
+};
+
+/** Sidebar entries (doc/06 §1.2). Items without permission are not rendered. More arrive per task. */
+const NAV: Array<{ groupKey: string; items: NavItem[] }> = [
+  {
+    groupKey: 'nav.live',
+    items: [
+      {
+        to: '/p/$project/rooms',
+        labelKey: 'nav.rooms',
+        icon: LayoutGrid,
+        permission: 'rooms:read',
+      },
+    ],
+  },
+];
+
+const menuItem =
+  'flex cursor-default items-center gap-2 rounded px-2 py-1.5 outline-none data-[highlighted]:bg-accent-subtle';
+const menuContent =
+  'z-50 min-w-48 rounded-[var(--radius-card)] border border-border bg-surface-3 p-1 shadow-lg';
+
+function ProjectSwitcher({ project }: { project: string }) {
+  const { t } = useTranslation();
+  const me = useMe();
+  const navigate = useNavigate();
+  const current = me.projects.find((p) => p.slug === project);
+  if (me.projects.length <= 1) {
+    return <span className="font-medium">{current?.name ?? project}</span>;
+  }
+  return (
+    <DropdownMenu.Root>
+      <DropdownMenu.Trigger asChild>
+        <Button variant="ghost" aria-label={`${t('top.project')}: ${current?.name ?? project}`}>
+          {current?.name ?? project}
+          <ChevronDown aria-hidden className="size-4" />
+        </Button>
+      </DropdownMenu.Trigger>
+      <DropdownMenu.Portal>
+        <DropdownMenu.Content className={menuContent} align="start">
+          <DropdownMenu.Label className="px-2 py-1 text-[12px] text-muted">
+            {t('top.project')}
+          </DropdownMenu.Label>
+          {me.projects.map((p) => (
+            <DropdownMenu.Item
+              key={p.slug}
+              className={menuItem}
+              onSelect={() =>
+                void navigate({ to: '/p/$project/rooms', params: { project: p.slug } })
+              }
+            >
+              <Check aria-hidden className={`size-4 ${p.slug === project ? '' : 'invisible'}`} />
+              {p.name}
+            </DropdownMenu.Item>
+          ))}
+        </DropdownMenu.Content>
+      </DropdownMenu.Portal>
+    </DropdownMenu.Root>
+  );
+}
+
+function ConnectionBadge({ project }: { project: string }) {
+  const { t } = useTranslation();
+  const p = useProjectSummary(project);
+  if (!p) return null;
+  const s = p.connection.status;
+  return (
+    <span title={p.connection.lastWebhookAt ?? undefined}>
+      <StatusBadge status={s === 'ok' ? 'ok' : s === 'unreachable' ? 'error' : 'info'}>
+        <bdi dir="ltr">{p.connection.name}</bdi>
+        <span className="sr-only">
+          {' '}
+          {t(
+            s === 'ok'
+              ? 'connection.ok'
+              : s === 'unreachable'
+                ? 'connection.unreachable'
+                : 'connection.unknown',
+          )}
+        </span>
+      </StatusBadge>
+    </span>
+  );
+}
+
+function PreferencesMenus() {
+  const { t, i18n } = useTranslation();
+  const [theme, setTheme] = useState<ThemePref>(getThemePref);
+  return (
+    <>
+      <DropdownMenu.Root>
+        <DropdownMenu.Trigger asChild>
+          <Button variant="ghost" size="icon" aria-label={t('top.language')}>
+            <Languages aria-hidden className="size-4" />
+          </Button>
+        </DropdownMenu.Trigger>
+        <DropdownMenu.Portal>
+          <DropdownMenu.Content className={menuContent} align="end">
+            <DropdownMenu.RadioGroup
+              value={i18n.language}
+              onValueChange={(v) => setLang(v as Lang)}
+            >
+              {LANGS.map((l) => (
+                <DropdownMenu.RadioItem key={l} value={l} className={menuItem} lang={l}>
+                  <DropdownMenu.ItemIndicator>
+                    <Check aria-hidden className="size-4" />
+                  </DropdownMenu.ItemIndicator>
+                  {t(`lang.${l}`)}
+                </DropdownMenu.RadioItem>
+              ))}
+            </DropdownMenu.RadioGroup>
+          </DropdownMenu.Content>
+        </DropdownMenu.Portal>
+      </DropdownMenu.Root>
+      <DropdownMenu.Root>
+        <DropdownMenu.Trigger asChild>
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label={`${t('top.theme')}: ${t(`theme.${theme}`)}`}
+          >
+            <Contrast aria-hidden className="size-4" />
+          </Button>
+        </DropdownMenu.Trigger>
+        <DropdownMenu.Portal>
+          <DropdownMenu.Content className={menuContent} align="end">
+            <DropdownMenu.RadioGroup
+              value={theme}
+              onValueChange={(v) => {
+                setThemePref(v as ThemePref);
+                setTheme(v as ThemePref);
+              }}
+            >
+              {THEMES.map((th) => (
+                <DropdownMenu.RadioItem key={th} value={th} className={menuItem}>
+                  <DropdownMenu.ItemIndicator>
+                    <Check aria-hidden className="size-4" />
+                  </DropdownMenu.ItemIndicator>
+                  {t(`theme.${th}`)}
+                </DropdownMenu.RadioItem>
+              ))}
+            </DropdownMenu.RadioGroup>
+          </DropdownMenu.Content>
+        </DropdownMenu.Portal>
+      </DropdownMenu.Root>
+    </>
+  );
+}
+
+function UserMenu() {
+  const { t } = useTranslation();
+  const me = useMe();
+  const initials = me.name
+    .split(/\s+/)
+    .map((w) => w[0])
+    .slice(0, 2)
+    .join('')
+    .toUpperCase();
+  return (
+    <DropdownMenu.Root>
+      <DropdownMenu.Trigger asChild>
+        <button
+          type="button"
+          aria-label={`${t('top.account')}: ${me.name}`}
+          className="inline-flex size-8 items-center justify-center rounded-full bg-accent-subtle font-medium text-accent"
+        >
+          {initials}
+        </button>
+      </DropdownMenu.Trigger>
+      <DropdownMenu.Portal>
+        <DropdownMenu.Content className={menuContent} align="end">
+          <div className="px-2 py-1.5">
+            <p className="font-medium">{me.name}</p>
+            {me.email ? (
+              <p className="text-[12px] text-muted">
+                <bdi dir="ltr">{me.email}</bdi>
+              </p>
+            ) : null}
+            <p className="mt-1 text-[12px] text-muted">
+              {t('user.roles')}
+              {t('common.colon')}
+              <bdi dir="ltr">{me.roles.join(', ')}</bdi>
+            </p>
+          </div>
+          <DropdownMenu.Separator className="my-1 h-px bg-border" />
+          <DropdownMenu.Item className={menuItem} onSelect={() => void logout()}>
+            <LogOut aria-hidden className="size-4 rtl:-scale-x-100" />
+            {t('user.logout')}
+          </DropdownMenu.Item>
+        </DropdownMenu.Content>
+      </DropdownMenu.Portal>
+    </DropdownMenu.Root>
+  );
+}
+
+function LiveRoomCount({ project }: { project: string }) {
+  const { t } = useTranslation();
+  const can = useCan('rooms:read');
+  const { data } = useQuery({
+    queryKey: roomsKey(project),
+    queryFn: () => api<{ items: RoomDto[] }>(projectPath(project, '/rooms')),
+    enabled: can,
+  });
+  if (!data) return null;
+  return (
+    <span
+      className="ms-auto rounded-full bg-surface-3 px-1.5 text-[12px] tabular-nums text-muted"
+      aria-label={t('nav.roomsCount', { count: data.items.length })}
+    >
+      {data.items.length}
+    </span>
+  );
+}
+
+function Sidebar({ project, collapsed }: { project: string; collapsed: boolean }) {
+  const { t } = useTranslation();
+  const me = useMe();
+  return (
+    <nav aria-label={t('nav.label')} className="flex flex-col gap-4 p-3">
+      {NAV.map((group) => {
+        const items = group.items.filter((i) => me.permissions.includes(i.permission));
+        if (items.length === 0) return null;
+        return (
+          <div key={group.groupKey}>
+            {!collapsed ? (
+              <p className="mb-1 px-2 text-[12px] font-medium uppercase tracking-wide text-muted">
+                {t(group.groupKey)}
+              </p>
+            ) : null}
+            <ul className="flex flex-col gap-0.5">
+              {items.map((i) => (
+                <li key={i.to}>
+                  <Link
+                    to={i.to}
+                    params={{ project }}
+                    aria-label={collapsed ? t(i.labelKey) : undefined}
+                    title={collapsed ? t(i.labelKey) : undefined}
+                    className="flex h-9 items-center gap-2 rounded-[var(--radius-control)] px-2 text-text hover:bg-accent-subtle data-[status=active]:bg-accent-subtle data-[status=active]:font-medium data-[status=active]:text-accent"
+                  >
+                    <i.icon aria-hidden className="size-4 shrink-0" />
+                    {!collapsed ? (
+                      <>
+                        <span>{t(i.labelKey)}</span>
+                        {i.to === '/p/$project/rooms' ? <LiveRoomCount project={project} /> : null}
+                      </>
+                    ) : null}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+        );
+      })}
+    </nav>
+  );
+}
+
+/** doc/06 §2.14 + WCAG 2.2.1: warn 2 minutes before the idle timeout and let the user extend it. */
+function SessionExpiryWarning() {
+  const { t } = useTranslation();
+  const qc = useQueryClient();
+  const now = useNow(15_000);
+  const [lastActivity, setLastActivity] = useState(() => Date.now());
+  useEffect(
+    () =>
+      qc.getQueryCache().subscribe((e) => {
+        if (e.type === 'updated' && e.action.type === 'success') setLastActivity(Date.now());
+      }),
+    [qc],
+  );
+  const IDLE_MS = 30 * 60_000;
+  const open = now - lastActivity > IDLE_MS - 2 * 60_000;
+  return (
+    <ConfirmDialog
+      open={open}
+      onOpenChange={() => {}}
+      title={t('system.expiringTitle')}
+      actions={
+        <Button
+          variant="primary"
+          onClick={() => void qc.fetchQuery({ queryKey: ['me'], queryFn: getMe, staleTime: 0 })}
+        >
+          {t('system.staySignedIn')}
+        </Button>
+      }
+    >
+      <p>{t('system.expiringBody')}</p>
+    </ConfirmDialog>
+  );
+}
+
+export function AppShell({ project, children }: { project: string; children: ReactNode }) {
+  const { t } = useTranslation();
+  const summary = useProjectSummary(project);
+  const [collapsed, setCollapsed] = useState(
+    () => localStorage.getItem('lkc.sidebar') === 'collapsed',
+  );
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const toggle = () => {
+    localStorage.setItem('lkc.sidebar', collapsed ? 'open' : 'collapsed');
+    setCollapsed(!collapsed);
+  };
+  return (
+    <div className="flex min-h-screen flex-col">
+      <a
+        href="#main"
+        className="sr-only focus:not-sr-only focus:absolute focus:start-2 focus:top-2 focus:z-50 focus:rounded focus:bg-surface-3 focus:p-2"
+      >
+        {t('app.skipToContent')}
+      </a>
+      <header className="sticky top-0 z-40 flex h-14 items-center gap-3 border-b border-border bg-surface-1 px-3">
+        <Button
+          variant="ghost"
+          size="icon"
+          className="md:hidden"
+          aria-label={t('nav.openMenu')}
+          aria-expanded={mobileOpen}
+          onClick={() => setMobileOpen(!mobileOpen)}
+        >
+          <Menu aria-hidden className="size-4" />
+        </Button>
+        <Radio aria-hidden className="size-5 text-accent" />
+        <span className="hidden font-semibold sm:inline">{t('app.name')}</span>
+        <ProjectSwitcher project={project} />
+        <ConnectionBadge project={project} />
+        <div className="ms-auto flex items-center gap-1">
+          <PreferencesMenus />
+          <UserMenu />
+        </div>
+      </header>
+      {summary?.connection.status === 'unreachable' ? (
+        <div
+          role="alert"
+          className="flex items-center gap-2 border-b border-border bg-warn-subtle px-4 py-2 text-warn"
+        >
+          <AlertTriangle aria-hidden className="size-4" />
+          {t('connection.down', { name: summary.connection.name })}
+        </div>
+      ) : null}
+      <div className="flex flex-1">
+        <aside
+          className={`${mobileOpen ? 'block' : 'hidden'} md:block shrink-0 border-e border-border bg-surface-1 ${collapsed ? 'md:w-16' : 'md:w-60'}`}
+        >
+          <Sidebar project={project} collapsed={collapsed} />
+          <div className="hidden p-3 md:block">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={toggle}
+              aria-label={collapsed ? t('nav.expand') : t('nav.collapse')}
+            >
+              {collapsed ? (
+                <PanelLeftOpen aria-hidden className="size-4 rtl:-scale-x-100" />
+              ) : (
+                <PanelLeftClose aria-hidden className="size-4 rtl:-scale-x-100" />
+              )}
+              {!collapsed ? t('nav.collapse') : null}
+            </Button>
+          </div>
+        </aside>
+        <main id="main" tabIndex={-1} className="min-w-0 flex-1 p-4 md:p-6">
+          {children}
+        </main>
+      </div>
+      <SessionExpiryWarning />
+    </div>
+  );
+}
