@@ -2,8 +2,9 @@
 # Kubernetes Secret (created by External Secrets Operator or Vault), doc/11 §4.3.
 
 image:
-  server: { repository: ghcr.io/taha2samy-3/livekit-console-server, tag: "", pullPolicy: IfNotPresent }
-  web: { repository: ghcr.io/taha2samy-3/livekit-console-web, tag: "", pullPolicy: IfNotPresent }
+  server:
+    { repository: ghcr.io/taha2samy-3/livekit-console-server, tag: '', pullPolicy: IfNotPresent }
+  web: { repository: ghcr.io/taha2samy-3/livekit-console-web, tag: '', pullPolicy: IfNotPresent }
 imagePullSecrets: []
 
 publicUrl: https://console.example.com
@@ -19,16 +20,16 @@ keycloak:
   adminClientId: livekit-console-admin
 
 otel:
-  endpoint: ""            # e.g. http://otel-collector.observability.svc:4318; empty = telemetry off
+  endpoint: '' # e.g. http://otel-collector.observability.svc:4318; empty = telemetry off
   environment: prod
-  samplerArg: "0.1"
+  samplerArg: '0.1'
 
 # Existing Secrets and the keys the Console reads from them.
 secrets:
   oidc: { name: console-oidc, key: OIDC_CLIENT_SECRET }
   session: { name: console-session, key: SESSION_ENC_KEY }
   db:
-    name: console-db       # keys: DATABASE_URL, DATABASE_URL_JOBS, DATABASE_URL_MIGRATE
+    name: console-db # keys: DATABASE_URL, DATABASE_URL_JOBS, DATABASE_URL_MIGRATE
   keycloakAdmin: { name: console-keycloak-admin, key: KEYCLOAK_ADMIN_CLIENT_SECRET }
   # One entry per LiveKit connection, named like the connection's apiSecretRef.
   # Mounted as files under /secrets/<ref>.
@@ -45,7 +46,7 @@ web:
   resources: { requests: { cpu: 50m, memory: 64Mi }, limits: { memory: 128Mi } }
 server:
   replicas: 2
-  resources: { requests: { cpu: 200m, memory: 256Mi }, limits: { cpu: "1", memory: 512Mi } }
+  resources: { requests: { cpu: 200m, memory: 256Mi }, limits: { cpu: '1', memory: 512Mi } }
   autoscaling: { enabled: true, minReplicas: 2, maxReplicas: 6, targetCPUUtilizationPercentage: 70 }
 jobs:
   replicas: 1
@@ -62,8 +63,8 @@ ingress:
   tlsSecretName: console-tls
   annotations:
     # SSE: no buffering, long read timeout (doc/11 §4.2)
-    nginx.ingress.kubernetes.io/proxy-buffering: "off"
-    nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
+    nginx.ingress.kubernetes.io/proxy-buffering: 'off'
+    nginx.ingress.kubernetes.io/proxy-read-timeout: '3600'
 
 networkPolicy:
   enabled: true
@@ -73,7 +74,7 @@ networkPolicy:
   egressNamespaces: [livekit, keycloak, observability]
   postgres:
     # Managed Postgres: set cidr. In-cluster: set namespace (and podSelector labels if needed).
-    cidr: ""
-    namespace: ""
+    cidr: ''
+    namespace: ''
     port: 5432
   dnsNamespace: kube-system

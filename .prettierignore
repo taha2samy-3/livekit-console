@@ -4,3 +4,4 @@ coverage
 doc
 apps/server/drizzle
 *.md
+deploy/helm/*/templates
