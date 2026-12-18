@@ -39,6 +39,8 @@ export function startBot(fullRoom: string, identity: string): Bot {
       '--network',
       'host',
       '-e',
+      'LIVEKIT_LEGACY_AUTH=1',
+      '-e',
       `LIVEKIT_URL=${LK_URL}`,
       '-e',
       `LIVEKIT_API_KEY=${LK_KEY}`,
