@@ -1,0 +1,96 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { RoomServiceClient, ServerError, WebhookReceiver } from 'livekit-server-sdk';
+import { ServiceError } from '../services/errors.js';
+
+export type ConnectionCredentials = {
+  id: string;
+  url: string;
+  apiKey: string;
+  apiSecretRef: string;
+};
+
+/**
+ * Resolves a secret reference (R5: the DB stores names, never values): first a file under
+ * SECRETS_DIR (a mounted K8s Secret), then an environment variable of the same name.
+ */
+export function resolveSecret(
+  ref: string,
+  env: NodeJS.ProcessEnv = process.env,
+  secretsDir?: string,
+): string {
+  if (!/^[A-Za-z0-9_.-]+$/.test(ref)) throw new Error(`invalid secret ref "${ref}"`);
+  if (secretsDir) {
+    try {
+      return readFileSync(path.join(secretsDir, ref), 'utf8').trim();
+    } catch {
+      /* fall through to env */
+    }
+  }
+  const v = env[ref];
+  if (!v) throw new Error(`secret "${ref}" not found in SECRETS_DIR or environment`);
+  return v;
+}
+
+/** Twirp/HTTP errors from LiveKit → one error vocabulary for the Service Layer. */
+export function normalizeLiveKitError(err: unknown): ServiceError {
+  if (err instanceof ServiceError) return err;
+  if (err instanceof ServerError) {
+    if (err.status === 404 || err.code === 'not_found') {
+      return new ServiceError('not-found', 'Not found', err.message);
+    }
+    if (err.status === 409 || err.code === 'already_exists') {
+      return new ServiceError('conflict', 'Conflict', err.message);
+    }
+    if (err.status >= 500 || err.code === 'unavailable') {
+      return new ServiceError('livekit-unavailable', 'LiveKit unavailable', err.message);
+    }
+    return new ServiceError('livekit-rejected', 'LiveKit rejected the request', err.message);
+  }
+  // fetch failures, DNS, timeouts …
+  return new ServiceError(
+    'livekit-unavailable',
+    'LiveKit unavailable',
+    (err as Error)?.message ?? String(err),
+  );
+}
+
+type Clients = { room: RoomServiceClient; webhook: WebhookReceiver };
+
+/** One set of SDK clients per connection, cached. No permission logic here (doc/01 §2.2). */
+export class LiveKitAdapter {
+  private readonly clients = new Map<string, Clients & { key: string }>();
+
+  constructor(private readonly secretsDir?: string) {}
+
+  private get(conn: ConnectionCredentials): Clients {
+    const key = `${conn.url}|${conn.apiKey}|${conn.apiSecretRef}`;
+    const hit = this.clients.get(conn.id);
+    if (hit && hit.key === key) return hit;
+    const secret = resolveSecret(conn.apiSecretRef, process.env, this.secretsDir);
+    const c = {
+      key,
+      room: new RoomServiceClient(conn.url, conn.apiKey, secret, { requestTimeout: 10 }),
+      webhook: new WebhookReceiver(conn.apiKey, secret),
+    };
+    this.clients.set(conn.id, c);
+    return c;
+  }
+
+  rooms(conn: ConnectionCredentials): RoomServiceClient {
+    return this.get(conn).room;
+  }
+
+  webhookReceiver(conn: ConnectionCredentials): WebhookReceiver {
+    return this.get(conn).webhook;
+  }
+
+  /** Wraps an SDK call so callers only ever see ServiceError. */
+  async call<T>(fn: () => Promise<T>): Promise<T> {
+    try {
+      return await fn();
+    } catch (err) {
+      throw normalizeLiveKitError(err);
+    }
+  }
+}
