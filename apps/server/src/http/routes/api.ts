@@ -49,7 +49,13 @@ export async function apiRoutes(app: FastifyInstance, d: ApiDeps) {
         projects: projects.map((p) => ({
           slug: p.slug,
           name: p.name,
-          connection: { id: p.connection.id, name: p.connection.name },
+          roomPrefix: p.roomPrefix,
+          connection: {
+            id: p.connection.id,
+            name: p.connection.name,
+            status: p.connection.status,
+            lastWebhookAt: p.connection.lastWebhookAt?.toISOString() ?? null,
+          },
         })),
         isPlatformAdmin: actor.isPlatformAdmin,
         // Bearer callers have no session and need no CSRF token.

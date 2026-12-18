@@ -1,0 +1,167 @@
+{
+  "app": {
+    "name": "LiveKit Console",
+    "skipToContent": "Skip to content"
+  },
+  "nav": {
+    "label": "Main navigation",
+    "live": "Live",
+    "rooms": "Rooms",
+    "roomsCount": "{count, plural, one {# live room} other {# live rooms}}",
+    "collapse": "Collapse sidebar",
+    "expand": "Expand sidebar",
+    "openMenu": "Open menu"
+  },
+  "top": {
+    "project": "Project",
+    "language": "Language",
+    "theme": "Theme",
+    "account": "Account"
+  },
+  "theme": {
+    "system": "System",
+    "light": "Light",
+    "dark": "Dark",
+    "contrast": "High contrast"
+  },
+  "lang": {
+    "ar": "العربية",
+    "en": "English"
+  },
+  "user": {
+    "roles": "Roles",
+    "logout": "Log out"
+  },
+  "connection": {
+    "ok": "Connected",
+    "unknown": "Status unknown",
+    "unreachable": "Unreachable",
+    "down": "We can't reach LiveKit ({name}). Data may be out of date and actions are disabled."
+  },
+  "live": {
+    "live": "Live",
+    "stale": "Stale (last update {seconds}s ago)",
+    "connecting": "Connecting…"
+  },
+  "common": {
+    "colon": ": ",
+    "loading": "Loading…",
+    "retry": "Try again",
+    "cancel": "Cancel",
+    "close": "Close",
+    "copy": "Copy {what}",
+    "copied": "Copied",
+    "requestId": "Request ID: {id}",
+    "actions": "Actions",
+    "unknownError": "Something went wrong.",
+    "dismiss": "Dismiss"
+  },
+  "time": {
+    "never": "—"
+  },
+  "system": {
+    "sessionExpiredTitle": "Your session has ended",
+    "sessionExpiredBody": "Sign in again to continue where you left off.",
+    "loginAgain": "Sign in again",
+    "noProjectsTitle": "Your account isn't a member of any project",
+    "noProjectsBody": "Ask an administrator to add you. Send them your user ID:",
+    "notFoundTitle": "Page not found",
+    "notFoundBody": "The page doesn't exist or you don't have access to it.",
+    "forbiddenTitle": "You don't have permission",
+    "goHome": "Go to start",
+    "expiringTitle": "Your session is about to expire",
+    "expiringBody": "You'll be signed out in less than two minutes.",
+    "staySignedIn": "Stay signed in"
+  },
+  "rooms": {
+    "title": "Rooms",
+    "new": "New room",
+    "filter": "Filter by name",
+    "emptyTitle": "No rooms are running right now.",
+    "emptyBody": "Rooms appear here as soon as they start.",
+    "noMatch": "No rooms match “{q}”.",
+    "col": {
+      "name": "Name",
+      "participants": "Participants",
+      "duration": "Duration",
+      "status": "Status",
+      "created": "Created"
+    },
+    "recording": "Recording",
+    "participantsCount": "{count, plural, one {# participant} other {# participants}}",
+    "open": "Open",
+    "end": "End room",
+    "rowMenu": "Actions for {name}"
+  },
+  "newRoom": {
+    "title": "New room",
+    "name": "Name",
+    "nameHint": "Letters, digits and . _ : @ ~ - only.",
+    "prefix": "Full LiveKit name: {full}",
+    "maxParticipants": "Max participants",
+    "maxParticipantsHint": "0 means no limit.",
+    "emptyTimeout": "Empty timeout (seconds)",
+    "metadata": "Metadata (JSON)",
+    "metadataInvalid": "Metadata must be valid JSON.",
+    "nameRequired": "Enter a room name.",
+    "nameInvalid": "The name contains characters that aren't allowed.",
+    "create": "Create room",
+    "created": "Room {name} created.",
+    "errorsSummary": "Fix the highlighted fields."
+  },
+  "endRoom": {
+    "title": "End room {name}?",
+    "body": "{count, plural, =0 {No one is in the room.} one {# participant will be removed.} other {# participants will be removed.}}",
+    "recording": "The active recording will stop.",
+    "confirmLabel": "Type the room name to confirm",
+    "confirm": "End room",
+    "ended": "Room {name} ended."
+  },
+  "room": {
+    "back": "Rooms",
+    "notFound": "This room has ended or doesn't exist.",
+    "tabs": {
+      "participants": "Participants",
+      "metadata": "Metadata"
+    },
+    "metadataEmpty": "No metadata.",
+    "participantsEmpty": "No one is in this room.",
+    "col": {
+      "participant": "Participant",
+      "kind": "Kind",
+      "tracks": "Tracks",
+      "joined": "Joined"
+    }
+  },
+  "kind": {
+    "standard": "Standard",
+    "agent": "Agent",
+    "sip": "Phone (SIP)",
+    "ingress": "Ingress",
+    "egress": "Egress",
+    "connector": "Connector",
+    "bridge": "Bridge",
+    "unknown": "Unknown"
+  },
+  "track": {
+    "camera": "Camera",
+    "microphone": "Microphone",
+    "screen_share": "Screen share",
+    "screen_share_audio": "Screen audio",
+    "unknown": "Track",
+    "muted": "{source} muted",
+    "on": "{source} on",
+    "mute": "Mute {source}",
+    "unmute": "Unmute {source}",
+    "mutedToast": "{source} of {name} muted.",
+    "unmutedToast": "{source} of {name} unmuted."
+  },
+  "participant": {
+    "menu": "Actions for {name}",
+    "remove": "Remove from room",
+    "removeTitle": "Remove {name} from the room?",
+    "removeBody": "They will be disconnected now. They can rejoin only with a valid token.",
+    "removed": "{name} was removed.",
+    "identity": "Identity"
+  }
+}

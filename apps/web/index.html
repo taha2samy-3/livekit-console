@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="ar" dir="rtl" data-theme="light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>LiveKit Console</title>
+    <!-- Applies theme + language before first paint (no flash). Allowed by hash in the CSP (P1-19). -->
+    <script>
+      (function () {
+        try {
+          var t = localStorage.getItem('lkc.theme') || 'system';
+          var mq = function (q) {
+            return window.matchMedia && window.matchMedia(q).matches;
+          };
+          if (t === 'system')
+            t =
+              mq('(prefers-contrast: more)') || mq('(forced-colors: active)')
+                ? 'contrast'
+                : mq('(prefers-color-scheme: dark)')
+                  ? 'dark'
+                  : 'light';
+          document.documentElement.dataset.theme = t;
+          var l =
+            localStorage.getItem('lkc.lang') ||
+            ((navigator.language || 'ar').slice(0, 2) === 'en' ? 'en' : 'ar');
+          document.documentElement.lang = l;
+          document.documentElement.dir = l === 'ar' ? 'rtl' : 'ltr';
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
