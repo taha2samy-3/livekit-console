@@ -34,3 +34,4 @@
 | IMP-026 | Phase 2 | الـ object storage: **SeaweedFS في الـ dev والـ CI، و S3 حقيقي في production**. ده بيقفل سؤال IMP-001 | قرار من صاحب المشروع | لأ |
 | IMP-027 | Phase 2 | الـ OTel export **backend-agnostic**: OTLP قياسي (traces و metrics و logs) لـ OTel Collector، ومفيش كود خاص بـ SigNoz أو Datadog. والتحقق في الـ CI بـ Collector بيكتب لملف | قرار من صاحب المشروع: الـ backend ممكن يتغيّر | لأ |
 | IMP-028 | Phase 2 | SIP بيتجرّب في الـ CI ضد **SIPp**، والشغل التقيل (egress، و ingress، و SIP، و perf) **في الـ CI بس** | مفيش trunk حقيقي، وجهاز التطوير 8GB | لأ |
+| IMP-029 | P2-01 | **التسجيل اختياري لكل project:** الـ Console والـ egress للبث المباشر شغّالين من غير S3. التسجيل وصفحة Recordings بيتفعّلوا بس لما الـ project يضيف storage target، ومن غيره بيتخفوا مع رسالة بتشرح السبب | صاحب المشروع: S3 للتسجيلات بس، والـ telemetry رايحة لـ OTel Collector. مش كل deployment محتاج يسجّل | لأ |

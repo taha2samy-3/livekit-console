@@ -78,6 +78,7 @@ export async function runRetention(pool: pg.Pool, log: Logger) {
     ['participant_sessions', month(13)],
     ['track_events', month(13)],
     ['audit_log', month(24)],
+    ['wide_events', month(13)], // doc/12 §4.5 default
   ] as const) {
     const { rows } = await pool.query<{ n: number }>(
       `SELECT console_drop_partitions_before($1, ${cutoff}) AS n`,

@@ -84,6 +84,25 @@ jobs:
           test "$(docker run --rm --entrypoint id lkc-server:ci -u)" != "0"
           docker run --rm --entrypoint node lkc-server:ci -e "require('node:fs').accessSync('drizzle/0001_foundation.sql'); require('node:fs').accessSync('dist/main.js')"
 
+  media-stack:
+    name: Media stack (redis, egress, ingress, sip)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: jdx/mise-action@v5
+        with:
+          cache: true
+      - name: Start LiveKit with the Phase 2 services
+        run: docker compose -f deploy/dev/compose.yaml --profile media --profile sip up -d --wait redis livekit egress ingress sip
+      - name: Smoke check (services up, wired through Redis)
+        run: |
+          sleep 15
+          node deploy/dev/check-media.mjs
+      - name: Service logs
+        if: failure()
+        run: docker compose -f deploy/dev/compose.yaml --profile media --profile sip logs --tail 60 livekit egress ingress sip
+
   e2e:
     name: E2E (Playwright, real Keycloak + LiveKit)
     runs-on: ubuntu-latest

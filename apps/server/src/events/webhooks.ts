@@ -1,4 +1,4 @@
-import { DisconnectReason, ParticipantInfo_Kind } from '@livekit/protocol';
+import { DisconnectReason, EgressStatus, ParticipantInfo_Kind } from '@livekit/protocol';
 import type { WebhookEvent } from 'livekit-server-sdk';
 import type pg from 'pg';
 import type { Logger } from 'pino';
@@ -303,20 +303,75 @@ export class WebhookPipeline {
         );
         return;
       }
-      case 'egress_started': {
-        const name = e.egressInfo?.roomName;
-        if (name) {
+      case 'egress_started':
+      case 'egress_updated':
+      case 'egress_ended': {
+        const info = e.egressInfo;
+        if (!info?.egressId) return;
+        const roomName = info.roomName ? fromLiveKitRoom(project, info.roomName) : null;
+        const started = epochToDate(info.startedAt);
+        const ended = e.event === 'egress_ended' ? (epochToDate(info.endedAt) ?? at) : null;
+        // The request is NOT copied from the webhook: it can hold storage credentials (R5).
+        // Egress started from the Console already has a sanitized request; others keep '{}'.
+        await c.query(
+          `INSERT INTO egress_jobs (egress_id, project_id, room_name, type, status, started_at, ended_at, error, updated_at)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+           ON CONFLICT (egress_id) DO UPDATE SET
+             status = EXCLUDED.status,
+             started_at = coalesce(egress_jobs.started_at, EXCLUDED.started_at),
+             ended_at = coalesce(EXCLUDED.ended_at, egress_jobs.ended_at),
+             error = coalesce(nullif(EXCLUDED.error, ''), egress_jobs.error),
+             updated_at = EXCLUDED.updated_at`,
+          [
+            info.egressId,
+            project.id,
+            roomName,
+            egressType(info.request.case),
+            EgressStatus[info.status] ?? String(info.status),
+            started,
+            ended,
+            info.error || null,
+            at,
+          ],
+        );
+        if (e.event === 'egress_started' && info.roomName) {
           await c.query(
             `UPDATE room_sessions SET has_recording = true WHERE connection_id = $1 AND room_name = $2 AND ended_at IS NULL`,
-            [connectionId, name],
+            [connectionId, info.roomName],
           );
         }
         return;
       }
       default:
-        return; // stored raw; egress/ingress details land in Phase 2
+        return; // stored raw only
     }
   }
+}
+
+/** LiveKit request oneof case → our egress type (doc/08 §2.4). */
+export function egressType(c: string | undefined): string {
+  switch (c) {
+    case 'roomComposite':
+      return 'room_composite';
+    case 'trackComposite':
+      return 'track_composite';
+    case 'web':
+    case 'participant':
+    case 'track':
+      return c;
+    default:
+      return c ?? 'unknown'; // generic 'egress' or 'replay'
+  }
+}
+
+/** Egress timestamps are int64 epochs; accept s, ms or ns so a unit change cannot corrupt history. */
+export function epochToDate(v: bigint | undefined): Date | null {
+  const n = Number(v ?? 0n);
+  if (n <= 0) return null;
+  if (n > 1e17) return new Date(n / 1e6); // ns
+  if (n > 1e14) return new Date(n / 1e3); // µs
+  if (n > 1e11) return new Date(n); // ms
+  return new Date(n * 1000); // s
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

@@ -7,7 +7,15 @@ import { cp, mkdtemp, appendFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { sql } from 'drizzle-orm';
-import { ParticipantInfo, ParticipantInfo_Kind, Room, WebhookEvent } from '@livekit/protocol';
+import {
+  EgressInfo,
+  EgressStatus,
+  ParticipantInfo,
+  ParticipantInfo_Kind,
+  Room,
+  RoomCompositeEgressRequest,
+  WebhookEvent,
+} from '@livekit/protocol';
 import type { WebhookEvent as SdkWebhookEvent } from 'livekit-server-sdk';
 
 /** The SDK narrows `event` to a union of names; the protocol class uses string. */
@@ -122,6 +130,99 @@ describe('row-level security (doc/08 §4)', () => {
   });
 });
 
+describe('Phase 2 tables are isolated per project (0002, doc/08 §4)', () => {
+  // One row per project in every new project-owned table, then read them back as each project.
+  beforeAll(async () => {
+    const db = pg.dbs.systemPool;
+    for (const [pid, tag] of [
+      [support, 'a'],
+      [sales, 'b'],
+    ] as const) {
+      const st = await db.query<{ id: string }>(
+        `INSERT INTO storage_targets (project_id, name, bucket, credentials_ref)
+         VALUES ($1, 'rls-${tag}', 'b', 'S3_${tag}') RETURNING id`,
+        [pid],
+      );
+      await db.query(
+        `INSERT INTO egress_presets (project_id, name, type) VALUES ($1, 'rls-${tag}', 'room_composite')`,
+        [pid],
+      );
+      await db.query(
+        `INSERT INTO egress_jobs (egress_id, project_id, type, status) VALUES ('EG_rls_${tag}', $1, 'room_composite', 'EGRESS_ACTIVE')`,
+        [pid],
+      );
+      await db.query(
+        `INSERT INTO recordings (project_id, egress_id, storage_target_id, object_key)
+         VALUES ($1, 'EG_rls_${tag}', $2, 'rls-${tag}.mp4')`,
+        [pid, st.rows[0]!.id],
+      );
+      await db.query(
+        `INSERT INTO ingress_items (ingress_id, project_id, name, type, room_name) VALUES ('IN_rls_${tag}', $1, 'rls-${tag}', 'rtmp', 'r')`,
+        [pid],
+      );
+      await db.query(
+        `INSERT INTO sip_ownership (resource_id, resource_type, project_id) VALUES ('ST_rls_${tag}', 'inbound_trunk', $1)`,
+        [pid],
+      );
+      await db.query(
+        `INSERT INTO sip_calls (project_id, sip_call_id, direction, status) VALUES ($1, 'SCL_rls_${tag}', 'inbound', 'active')`,
+        [pid],
+      );
+      await db.query(
+        `INSERT INTO agent_definitions (project_id, agent_name) VALUES ($1, 'rls-${tag}')`,
+        [pid],
+      );
+      await db.query(
+        `INSERT INTO usage_snapshots (project_id, bucket_start) VALUES ($1, '2001-01-01')`,
+        [pid],
+      );
+      await db.query(
+        `INSERT INTO wide_events (project_id, type, ts_start, ts_end, identity) VALUES ($1, 'rls.test', now(), now(), 'rls-${tag}')`,
+        [pid],
+      );
+    }
+  });
+
+  const TABLES = [
+    'storage_targets',
+    'egress_presets',
+    'egress_jobs',
+    'recordings',
+    'ingress_items',
+    'sip_ownership',
+    'sip_calls',
+    'agent_definitions',
+    'usage_snapshots',
+    'wide_events',
+  ];
+
+  it.each(TABLES)('%s: a member sees only its project, no scope sees nothing', async (table) => {
+    const q = sql.raw(`SELECT DISTINCT project_id::text AS p FROM ${table}`);
+    const mine = await scoped(pg.dbs.app, { projectIds: [support], isPlatformAdmin: false }, (tx) =>
+      tx.execute<{ p: string }>(q),
+    );
+    expect(mine.rows.map((r) => r.p)).toEqual([support]);
+    expect((await pg.dbs.app.execute(q)).rows).toEqual([]);
+  });
+
+  it('the app role cannot write derived data (calls, usage)', async () => {
+    await expect(pg.dbs.appPool.query(`UPDATE sip_calls SET status = 'x'`)).rejects.toThrow(
+      /permission denied/,
+    );
+    await expect(pg.dbs.appPool.query(`DELETE FROM usage_snapshots`)).rejects.toThrow(
+      /permission denied/,
+    );
+  });
+
+  it('wide_events has monthly partitions and can be dropped by retention', async () => {
+    const parts = await pg.dbs.systemPool.query<{ n: string }>(
+      `SELECT count(*) AS n FROM pg_inherits i JOIN pg_class p ON p.oid = i.inhparent
+       WHERE p.relname = 'wide_events'`,
+    );
+    expect(Number(parts.rows[0]!.n)).toBeGreaterThanOrEqual(4);
+  });
+});
+
 describe('audit_log is append-only', () => {
   it('app and jobs roles can insert but never update or delete', async () => {
     const audit = new AuditWriter(pg.dbs.system, silentLog);
@@ -183,6 +284,51 @@ describe('webhook pipeline (P1-09)', () => {
       `SELECT r.ended_reason, p.left_reason FROM room_sessions r JOIN participant_sessions p ON p.room_session_id = r.id WHERE r.room_sid = 'RM_wh'`,
     );
     expect(done[0]).toEqual({ ended_reason: 'finished', left_reason: 'reconciled' });
+  });
+
+  it('tracks egress state from webhooks without copying the request (P2 M0)', async () => {
+    const p = pipeline();
+    const info = (status: EgressStatus, extra: Partial<EgressInfo> = {}) =>
+      new EgressInfo({
+        egressId: 'EG_wh_1',
+        roomName: 'support--ticket-9',
+        status,
+        startedAt: NOW_S * 1_000_000_000n, // LiveKit sends nanoseconds
+        request: {
+          case: 'roomComposite',
+          value: new RoomCompositeEgressRequest({ roomName: 'support--ticket-9' }),
+        },
+        ...extra,
+      });
+    await p.ingest(
+      CONN_ID,
+      ev('EV_EG1', 'egress_started', { egressInfo: info(EgressStatus.EGRESS_ACTIVE) }),
+      {},
+    );
+    await p.ingest(
+      CONN_ID,
+      ev('EV_EG2', 'egress_ended', {
+        egressInfo: info(EgressStatus.EGRESS_FAILED, {
+          error: 'upload failed',
+          endedAt: (NOW_S + 60n) * 1_000_000_000n,
+        }),
+      }),
+      {},
+    );
+    const { rows } = await pg.dbs.systemPool.query(
+      `SELECT project_id, room_name, type, status, error, request, started_at, ended_at FROM egress_jobs WHERE egress_id = 'EG_wh_1'`,
+    );
+    expect(rows[0]).toMatchObject({
+      project_id: support,
+      room_name: 'ticket-9',
+      type: 'room_composite',
+      status: 'EGRESS_FAILED',
+      error: 'upload failed',
+      request: {},
+    });
+    expect((rows[0].ended_at as Date).getTime() - (rows[0].started_at as Date).getTime()).toBe(
+      60_000,
+    );
   });
 
   it('a room without a known prefix is stored unassigned', async () => {

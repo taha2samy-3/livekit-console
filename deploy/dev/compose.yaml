@@ -39,13 +39,79 @@ services:
       interval: 5s
       retries: 60
 
+  # LiveKit needs Redis as soon as egress, ingress or SIP exist (they talk through it).
+  redis:
+    image: redis:8.6.10-alpine
+    command: ['redis-server', '--port', '56379', '--save', '', '--appendonly', 'no']
+    network_mode: host
+    healthcheck:
+      test: ['CMD', 'redis-cli', '-p', '56379', 'ping']
+      interval: 2s
+      retries: 30
+
   livekit:
     image: livekit/livekit-server:v1.14.1
+    depends_on:
+      redis: { condition: service_healthy }
     command: ['--config', '/etc/livekit.yaml']
     # Host networking keeps WebRTC simple on Linux and lets webhooks reach the server on 127.0.0.1:3000.
     network_mode: host
     volumes:
       - ./livekit.yaml:/etc/livekit.yaml:ro
+
+  # ── Phase 2 media services (heavy: run them in CI; `--profile media` / `--profile sip`) ──
+  # All on the host network, like livekit: they reach the server and Redis on 127.0.0.1.
+  egress:
+    profiles: [media]
+    image: livekit/egress:v1.15.0
+    network_mode: host
+    cap_add: [SYS_ADMIN] # Chrome (room composite / web egress)
+    depends_on:
+      redis: { condition: service_healthy }
+    environment:
+      EGRESS_CONFIG_BODY: |
+        api_key: devkey
+        api_secret: devsecret-devsecret-devsecret-devsecret
+        ws_url: ws://127.0.0.1:7880
+        redis: { address: 127.0.0.1:56379 }
+        health_port: 59101
+        logging: { level: info }
+
+  ingress:
+    profiles: [media]
+    image: livekit/ingress:v1.6.0
+    network_mode: host
+    depends_on:
+      redis: { condition: service_healthy }
+    environment:
+      INGRESS_CONFIG_BODY: |
+        api_key: devkey
+        api_secret: devsecret-devsecret-devsecret-devsecret
+        ws_url: ws://127.0.0.1:7880
+        redis: { address: 127.0.0.1:56379 }
+        rtmp_port: 1935
+        whip_port: 58085
+        http_relay_port: 59102
+        health_port: 59103
+        logging: { level: info }
+
+  sip:
+    profiles: [sip]
+    image: livekit/sip:v1.29.0
+    network_mode: host
+    depends_on:
+      redis: { condition: service_healthy }
+    environment:
+      SIP_CONFIG_BODY: |
+        api_key: devkey
+        api_secret: devsecret-devsecret-devsecret-devsecret
+        ws_url: ws://127.0.0.1:7880
+        redis: { address: 127.0.0.1:56379 }
+        sip_port: 5060
+        rtp_port: 20000-20100
+        use_external_ip: false
+        health_port: 59104
+        logging: { level: info }
 
   # S3-compatible storage for recordings (Phase 2). MinIO stopped publishing public images,
   # so dev uses SeaweedFS' S3 gateway. Start with `--profile storage`. See doc/CHANGELOG.md.
