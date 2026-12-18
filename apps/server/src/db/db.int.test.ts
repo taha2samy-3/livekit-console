@@ -515,6 +515,8 @@ describe('audit log reading (P1-16)', () => {
       ['participant.remove', 'denied'],
     ] as const) {
       await writer.write({ actor: admin, projectId: ctx.id, action, result });
+      // Rows written in the same millisecond tie on `at`, and the uuid tiebreak is random.
+      await new Promise((r) => setTimeout(r, 5));
     }
   });
 
@@ -739,7 +741,7 @@ describe('media services against Postgres (P2 M1)', () => {
       credentialsRef: 'DEV_S3',
     });
     await expect(
-      storage.create(admin, ctx, { name: 'seaweed', bucket: 'x', credentialsRef: 'DEV_S3' }),
+      storage.create(admin, ctx, { name: 'seaweed', bucket: 'other', credentialsRef: 'DEV_S3' }),
     ).rejects.toMatchObject({ kind: 'conflict' });
     expect((await storage.list(admin, ctx)).map((x) => x.name)).toContain('seaweed');
 
@@ -826,7 +828,8 @@ describe('media services against Postgres (P2 M1)', () => {
     const rotated = await ingress.rotate(admin, ctx, 'IN_1');
     expect(rotated.streamKey).toBe('secret-key');
     await ingress.remove(admin, ctx, 'IN_1');
-    expect(await ingress.list(admin, ctx)).toEqual([]);
+    // Other suites share this DB: only this ingress must be gone.
+    expect((await ingress.list(admin, ctx)).map((i) => i.ingressId)).not.toContain('IN_1');
   });
 
   it('sends a test webhook through the pipeline and shows it', async () => {
