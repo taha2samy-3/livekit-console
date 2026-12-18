@@ -1,3 +1,4 @@
+import { instruments, withSpan } from '../telemetry/index.js';
 import { PgBoss } from 'pg-boss';
 import type { Logger } from 'pino';
 import type { Config } from '../config.js';
@@ -74,9 +75,15 @@ export async function startJobs(d: JobDeps): Promise<() => Promise<void>> {
     await boss.schedule(job.name, job.cron);
     await boss.work(job.name, async () => {
       const started = Date.now();
+      let outcome = 'ok';
       try {
-        await job.run();
+        await withSpan(`job ${job.name}`, { 'job.name': job.name }, () => job.run());
+      } catch (err) {
+        outcome = 'error';
+        throw err;
       } finally {
+        instruments.jobRuns.add(1, { job: job.name, outcome });
+        instruments.jobDuration.record((Date.now() - started) / 1000, { job: job.name });
         d.log.debug({ job: job.name, ms: Date.now() - started }, 'job run');
       }
     });

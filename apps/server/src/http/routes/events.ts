@@ -1,3 +1,4 @@
+import { instruments } from '../../telemetry/index.js';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { projectSlugSchema } from '@lkc/shared';
@@ -54,11 +55,13 @@ export async function eventRoutes(app: FastifyInstance, d: EventRouteDeps) {
       if (typeof lastId === 'string')
         for (const e of await d.events.replay(actor, project, lastId)) send(e);
 
+      instruments.sseConnections.add(1);
       const unsubscribe = d.bus.subscribe(project.id, send);
       const heartbeat = setInterval(() => res.write(': ping\n\n'), HEARTBEAT_MS);
       req.raw.on('close', () => {
         clearInterval(heartbeat);
         unsubscribe();
+        instruments.sseConnections.add(-1);
         const left = (openStreams.get(actor.sub) ?? 1) - 1;
         if (left <= 0) openStreams.delete(actor.sub);
         else openStreams.set(actor.sub, left);
@@ -81,6 +84,7 @@ export async function eventRoutes(app: FastifyInstance, d: EventRouteDeps) {
         req.body as string,
         req.headers.authorization,
       );
+      instruments.webhooksReceived.add(1, { status: result.status });
       switch (result.status) {
         case 'unknown-connection':
           return reply.status(404).send();

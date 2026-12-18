@@ -1,3 +1,5 @@
+import { SpanStatusCode } from '@opentelemetry/api';
+import { instruments, tracer } from '../telemetry/index.js';
 import Fastify, { type FastifyBaseLogger, type FastifyInstance } from 'fastify';
 import cookie from '@fastify/cookie';
 import rateLimit from '@fastify/rate-limit';
@@ -56,6 +58,29 @@ export async function buildApp(d: AppDeps): Promise<FastifyInstance> {
   }) as unknown as FastifyInstance;
 
   app.setErrorHandler(errorHandler);
+  // Server span and duration metric per request. Route templates only: no URLs, no user data.
+  app.addHook('onRequest', async (req) => {
+    (req as { _t0?: number })._t0 = performance.now();
+  });
+  app.addHook('onResponse', async (req, reply) => {
+    const route = req.routeOptions.url ?? 'unmatched';
+    const t0 = (req as { _t0?: number })._t0 ?? performance.now();
+    instruments.httpDuration.record((performance.now() - t0) / 1000, {
+      'http.request.method': req.method,
+      'http.route': route,
+      'http.response.status_code': reply.statusCode,
+    });
+    const span = tracer.startSpan(`${req.method} ${route}`, {
+      startTime: Date.now() - (performance.now() - t0),
+      attributes: {
+        'http.request.method': req.method,
+        'http.route': route,
+        'http.response.status_code': reply.statusCode,
+      },
+    });
+    if (reply.statusCode >= 500) span.setStatus({ code: SpanStatusCode.ERROR });
+    span.end();
+  });
   app.setNotFoundHandler((req, reply) =>
     reply.status(404).type('application/problem+json').send({
       type: 'https://livekit-console/errors/not-found',
