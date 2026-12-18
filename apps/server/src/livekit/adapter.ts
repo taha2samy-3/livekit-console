@@ -2,6 +2,7 @@ import { instruments, withSpan } from '../telemetry/index.js';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import {
+  AccessToken,
   AgentDispatchClient,
   EgressClient,
   IngressClient,
@@ -9,6 +10,7 @@ import {
   ServerError,
   SipClient,
   WebhookReceiver,
+  type VideoGrant,
 } from 'livekit-server-sdk';
 import { ServiceError } from '../services/errors.js';
 
@@ -115,6 +117,28 @@ export class LiveKitAdapter {
 
   agentDispatch(conn: ConnectionCredentials): AgentDispatchClient {
     return this.get(conn).agents;
+  }
+
+  /** Signs a participant token with the connection's key (the secret never leaves the server). */
+  async participantToken(
+    conn: ConnectionCredentials,
+    opts: {
+      identity: string;
+      name?: string;
+      metadata?: string;
+      ttlSeconds: number;
+      grant: VideoGrant;
+    },
+  ): Promise<string> {
+    const secret = resolveSecret(conn.apiSecretRef, process.env, this.secretsDir);
+    const at = new AccessToken(conn.apiKey, secret, {
+      identity: opts.identity,
+      ttl: opts.ttlSeconds,
+      ...(opts.name ? { name: opts.name } : {}),
+      ...(opts.metadata ? { metadata: opts.metadata } : {}),
+    });
+    at.addGrant(opts.grant);
+    return at.toJwt();
   }
 
   webhookReceiver(conn: ConnectionCredentials): WebhookReceiver {

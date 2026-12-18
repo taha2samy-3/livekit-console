@@ -10,6 +10,7 @@ import { sql } from 'drizzle-orm';
 import {
   EgressInfo,
   EgressStatus,
+  FileInfo,
   ParticipantInfo,
   ParticipantInfo_Kind,
   Room,
@@ -25,7 +26,7 @@ import { migrate, MIGRATIONS_DIR } from './migrate.js';
 import { applyBootstrap } from '../bootstrap/connections.js';
 import { ProjectRegistry } from '../services/projects.js';
 import { WebhookPipeline } from '../events/webhooks.js';
-import { reconcileRooms } from '../jobs/reconcile.js';
+import { reconcileEgress, reconcileRooms } from '../jobs/reconcile.js';
 import { AuditWriter } from '../services/audit.js';
 import { actorFromClaims, systemActor } from '../auth/actor.js';
 import { SessionService } from '../services/sessions.js';
@@ -35,7 +36,12 @@ import { WhereIsService } from '../services/whereIs.js';
 import { OverviewService } from '../services/overview.js';
 import { Deprovisioner } from '../services/deprovision.js';
 import type { ProjectContext } from '../services/projects.js';
-import { FakeLiveKit, silentLog } from '../test/fakes.js';
+import { FakeLiveKit, fakeStore, silentLog } from '../test/fakes.js';
+import { StorageService } from '../services/storage.js';
+import { EgressService } from '../services/egress.js';
+import { RecordingService } from '../services/recordings.js';
+import { IngressService } from '../services/ingress.js';
+import { WebhookViewerService } from '../services/webhookViewer.js';
 import { startTestPg, type TestPg } from '../test/pg.js';
 
 /** Events must fall inside an existing monthly partition, so use the current time. */
@@ -509,6 +515,8 @@ describe('audit log reading (P1-16)', () => {
       ['participant.remove', 'denied'],
     ] as const) {
       await writer.write({ actor: admin, projectId: ctx.id, action, result });
+      // Rows written in the same millisecond tie on `at`, and the uuid tiebreak is random.
+      await new Promise((r) => setTimeout(r, 5));
     }
   });
 
@@ -690,5 +698,177 @@ describe('deprovision poll cursor (P1-17)', () => {
     // same event again: the cursor moved past it
     expect(await dep.pollEvents(t0 + 20)).toEqual([]);
     expect(seenSince[2]).toBe(t0 + 5);
+  });
+});
+
+describe('media services against Postgres (P2 M1)', () => {
+  const admin = actorFromClaims(
+    {
+      sub: 'u-media',
+      name: 'Media',
+      groups: ['/projects/support'],
+      resource_access: { 'livekit-console': { roles: ['admin'] } },
+    },
+    { via: 'web', roleClientId: 'livekit-console' },
+  );
+  let ctx: ProjectContext;
+  let storage: StorageService;
+  let egress: EgressService;
+  let recordings: RecordingService;
+  let ingress: IngressService;
+  let webhooks: WebhookViewerService;
+  let pipeline: WebhookPipeline;
+  const livekit = new FakeLiveKit();
+
+  beforeAll(async () => {
+    const audit = new AuditWriter(pg.dbs.system, silentLog);
+    ctx = await registry.resolveForActor(admin, 'support');
+    pipeline = new WebhookPipeline(pg.dbs.systemPool, registry, livekit, silentLog);
+    storage = new StorageService(pg.dbs.app, fakeStore, audit);
+    egress = new EgressService({ db: pg.dbs.app, livekit, storage, store: fakeStore, audit });
+    recordings = new RecordingService(pg.dbs.app, storage, fakeStore, audit);
+    ingress = new IngressService(pg.dbs.app, livekit, audit);
+    webhooks = new WebhookViewerService(pg.dbs.app, pipeline, audit);
+  });
+
+  it('records to a storage target and turns the finished egress into a recording', async () => {
+    const t = await storage.create(admin, ctx, {
+      name: 'seaweed',
+      bucket: 'recordings',
+      endpoint: 'http://127.0.0.1:59000',
+      forcePathStyle: true,
+      pathPrefix: 'support',
+      credentialsRef: 'DEV_S3',
+    });
+    await expect(
+      storage.create(admin, ctx, { name: 'seaweed', bucket: 'other', credentialsRef: 'DEV_S3' }),
+    ).rejects.toMatchObject({ kind: 'conflict' });
+    expect((await storage.list(admin, ctx)).map((x) => x.name)).toContain('seaweed');
+
+    const job = await egress.start(admin, ctx, {
+      type: 'room_composite',
+      room: 'r1',
+      output: { storageTargetId: t.id, streamUrls: ['rtmp://yt.invalid/live/STREAMKEY'] },
+    });
+    expect(job).toMatchObject({ egressId: 'EG_1', room: 'r1', storageTargetId: t.id });
+    expect(job.streams).toEqual(['rtmp://yt.invalid/live/****']);
+    const { rows } = await pg.dbs.systemPool.query<{ request: Record<string, unknown> }>(
+      `SELECT request FROM egress_jobs WHERE egress_id = 'EG_1'`,
+    );
+    const stored = JSON.stringify(rows[0]!.request);
+    expect(stored).not.toContain('STREAMKEY');
+    const filepath = rows[0]!.request['filepath'] as string;
+    expect(filepath).toMatch(/^support\/r1\/.+\.mp4$/);
+
+    await pipeline.ingest(
+      CONN_ID,
+      sdk(
+        new WebhookEvent({
+          id: 'EV_REC_1',
+          event: 'egress_ended',
+          createdAt: NOW_S + 20n,
+          egressInfo: new EgressInfo({
+            egressId: 'EG_1',
+            roomName: 'support--r1',
+            status: EgressStatus.EGRESS_COMPLETE,
+            endedAt: (NOW_S + 20n) * 1_000_000_000n,
+            fileResults: [
+              new FileInfo({ filename: filepath, duration: 5_000_000_000n, size: 1234n }),
+            ],
+          }),
+        }),
+      ),
+      {},
+    );
+    const [rec] = await recordings.list(admin, ctx, { room: 'r1', limit: 10 });
+    expect(rec).toMatchObject({
+      room: 'r1',
+      objectKey: filepath,
+      durationMs: 5000,
+      sizeBytes: 1234,
+    });
+    expect(rec!.expiresAt).not.toBeNull();
+    expect((await egress.list(admin, ctx, { status: 'ended', limit: 10 }))[0]).toMatchObject({
+      egressId: 'EG_1',
+      status: 'EGRESS_COMPLETE',
+    });
+
+    const url = await recordings.url(admin, ctx, rec!.id, 'download');
+    expect(url.url).toMatch(/^https:\/\//);
+
+    // A target in use cannot be removed; a held recording cannot be deleted.
+    await expect(storage.remove(admin, ctx, t.id)).rejects.toMatchObject({ kind: 'conflict' });
+    await recordings.setLegalHold(admin, ctx, rec!.id, true);
+    await expect(recordings.remove(admin, ctx, rec!.id)).rejects.toMatchObject({
+      kind: 'conflict',
+    });
+    await recordings.setLegalHold(admin, ctx, rec!.id, false);
+    await recordings.remove(admin, ctx, rec!.id);
+    expect((await recordings.list(admin, ctx, { limit: 10 })).map((r) => r.id)).not.toContain(
+      rec!.id,
+    );
+    // The deleted recording stays as history, so the target stays too.
+    await expect(storage.remove(admin, ctx, t.id)).rejects.toMatchObject({ kind: 'conflict' });
+  });
+
+  it('keeps ingress per project and never stores the stream key', async () => {
+    const created = await ingress.create(admin, ctx, {
+      name: 'cam',
+      type: 'rtmp',
+      room: 'r1',
+      participantIdentity: 'cam',
+    });
+    expect(created.streamKey).toBe('secret-key');
+    const { rows } = await pg.dbs.systemPool.query(
+      `SELECT * FROM ingress_items WHERE ingress_id = 'IN_1'`,
+    );
+    expect(JSON.stringify(rows)).not.toContain('secret-key');
+    // FakeLiveKit lists no ingress: the row shows as missing rather than disappearing.
+    expect((await ingress.list(admin, ctx))[0]).toMatchObject({
+      ingressId: 'IN_1',
+      status: 'MISSING',
+    });
+    const rotated = await ingress.rotate(admin, ctx, 'IN_1');
+    expect(rotated.streamKey).toBe('secret-key');
+    await ingress.remove(admin, ctx, 'IN_1');
+    // Other suites share this DB: only this ingress must be gone.
+    expect((await ingress.list(admin, ctx)).map((i) => i.ingressId)).not.toContain('IN_1');
+  });
+
+  it('sends a test webhook through the pipeline and shows it', async () => {
+    const t = await webhooks.sendTest(admin, ctx);
+    expect(t).toMatchObject({
+      event: 'console_test',
+      room: 'webhook-test',
+      test: true,
+      error: null,
+    });
+    const list = await webhooks.list(admin, ctx, {
+      event: 'console_test',
+      errorsOnly: false,
+      limit: 5,
+    });
+    expect(list.map((e) => e.id)).toContain(t.id);
+    expect((await webhooks.status(admin, ctx)).lastHourCount).toBeGreaterThan(0);
+  });
+
+  it('reconcile-egress closes jobs LiveKit no longer knows', async () => {
+    await pg.dbs.systemPool.query(
+      `INSERT INTO egress_jobs (egress_id, project_id, room_name, type, status, updated_at)
+       VALUES ('EG_lost', $1, 'r1', 'room_composite', 'EGRESS_ACTIVE', now() - interval '10 minutes')`,
+      [support],
+    );
+    const res = await reconcileEgress({
+      pool: pg.dbs.systemPool,
+      registry,
+      livekit,
+      log: silentLog,
+    });
+    expect(res.closed).toBeGreaterThanOrEqual(1);
+    const { rows } = await pg.dbs.systemPool.query(
+      `SELECT status, ended_at FROM egress_jobs WHERE egress_id = 'EG_lost'`,
+    );
+    expect(rows[0]).toMatchObject({ status: 'EGRESS_LOST' });
+    expect(rows[0].ended_at).not.toBeNull();
   });
 });

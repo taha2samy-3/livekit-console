@@ -2,7 +2,20 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { login, PROJECT } from './helpers';
 
-const ROUTES = ['overview', 'rooms', 'sessions', 'whereis', 'audit'];
+const ROUTES = [
+  'overview',
+  'rooms',
+  'sessions',
+  'whereis',
+  'audit',
+  'egress',
+  'recordings',
+  'ingress',
+  'storage',
+  'tokens',
+  'playground',
+  'webhooks',
+];
 
 /** doc/16 acceptance: every screen in every theme, in both languages (and so both directions). */
 const COMBOS = [

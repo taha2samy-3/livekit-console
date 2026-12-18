@@ -41,3 +41,9 @@ export const notFound = (what = 'Resource') =>
   new ServiceError('not-found', 'Not found', `${what} not found`);
 export const denied = (perm: string) =>
   new ServiceError('permission-denied', 'Permission denied', `Requires ${perm}`);
+
+/** Unique-violation (23505), also when Drizzle wraps the pg error in `cause`. */
+export function isDuplicate(err: unknown): boolean {
+  const code = (e: unknown) => (e as { code?: string } | undefined)?.code;
+  return code(err) === '23505' || code((err as { cause?: unknown }).cause) === '23505';
+}
