@@ -331,6 +331,13 @@
       "ok": "قاعدة البيانات سليمة",
       "down": "قاعدة البيانات متوقفة"
     },
+    "deprovisioning": {
+      "ok": "الـ deprovisioning شغّال",
+      "failing": "الـ deprovisioning بيفشل",
+      "stale": "الـ deprovisioning واقف",
+      "unknown": "الـ deprovisioning لسه متفحصش",
+      "hint": "المستخدمين اللي اتشالوا من Keycloak ممكن يفضلوا في الـ rooms. راجع الـ service account (doc/02 §5.3)."
+    },
     "migrations": {
       "up-to-date": "الـ migrations محدّثة",
       "pending": "فيه migrations معلّقة"

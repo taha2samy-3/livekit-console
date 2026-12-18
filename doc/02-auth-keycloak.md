@@ -132,6 +132,14 @@ sequenceDiagram
 | **B. Polling Admin Events** | الـ Console يقرا `GET /admin/realms/{realm}/admin-events` كل دقيقة بـ service account (`view-events` و `view-users`) | **البديل** لو مش عايز تعدّل Keycloak |
 | **C. Reconciliation** (الطبقة 5) | | **إلزامي في كل الأحوال** كشبكة أمان |
 
+**إعداد الـ service account بتاع الـ Console (للطريقة B و C):**
+1. Client اسمه `livekit-console-admin` في نفس الـ realm: `serviceAccountsEnabled: true`، و `publicClient: false`، ومن غير standard flow.
+2. للـ service account user الـ roles دي من client الـ `realm-management`: `view-users` و `view-events`. ولازم `adminEventsEnabled` و `adminEventsDetailsEnabled` يكونوا شغّالين في الـ realm.
+3. **الـ client scope `kc-admin-api` لازم يتضاف كـ default client scope للـ client.** من Keycloak 26.8 الـ Admin API بيرفض أي توكن من غيره بـ `401` (في الـ log: `Expected audience not available in the token`)، حتى لو الـ roles موجودة في التوكن.
+4. `KEYCLOAK_ADMIN_URL` و `KEYCLOAK_REALM` و `KEYCLOAK_ADMIN_CLIENT_ID` و `KEYCLOAK_ADMIN_CLIENT_SECRET` في الـ jobs (الـ secret من Secret بالمرجع في الـ Helm).
+
+لو أي حاجة من دي ناقصة، الـ jobs بتعمل self-check وقت التشغيل وبتكتب error واضح، وشاشة Platform بتعرض "الـ deprovisioning بيفشل" أو "واقف" (مفيش poll ناجح من 5 دقايق)، عشان المستخدمين اللي اتشالوا مش يفضلوا في الـ rooms من غير ما حد ياخد باله.
+
 > **القرار:** Phase 1 = **B + C** (مش محتاجين نعدّل في Keycloak). Phase 3 = A اختياري لو التأخير مش مقبول.
 
 ### 5.4 الشرط الأساسي

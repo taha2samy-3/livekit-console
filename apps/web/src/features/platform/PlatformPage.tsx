@@ -122,6 +122,22 @@ export function PlatformPage() {
               <StatusBadge status={health.data.migrations === 'up-to-date' ? 'ok' : 'warn'}>
                 {t(`platform.migrations.${health.data.migrations}`)}
               </StatusBadge>
+              <StatusBadge
+                status={
+                  health.data.deprovisioning.status === 'ok'
+                    ? 'ok'
+                    : health.data.deprovisioning.status === 'unknown'
+                      ? 'warn'
+                      : 'error'
+                }
+              >
+                {t(`platform.deprovisioning.${health.data.deprovisioning.status}`)}
+              </StatusBadge>
+              {health.data.deprovisioning.status !== 'ok' && (
+                <p role="alert" className="basis-full text-[14px] text-muted">
+                  {t('platform.deprovisioning.hint')}
+                </p>
+              )}
             </div>
           )}
         </section>

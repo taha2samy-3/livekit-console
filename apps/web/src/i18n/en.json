@@ -331,6 +331,13 @@
       "ok": "Database OK",
       "down": "Database down"
     },
+    "deprovisioning": {
+      "ok": "Deprovisioning OK",
+      "failing": "Deprovisioning failing",
+      "stale": "Deprovisioning not running",
+      "unknown": "Deprovisioning not checked yet",
+      "hint": "Users removed in Keycloak may stay in rooms. Check the service account (doc/02 §5.3)."
+    },
     "migrations": {
       "up-to-date": "Migrations up to date",
       "pending": "Migrations pending"
