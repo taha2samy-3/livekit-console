@@ -1,3 +1,4 @@
+import http from 'node:http';
 import { loadConfig } from './config.js';
 import { createLogger } from './logger.js';
 import { createDatabases } from './db/client.js';
@@ -61,6 +62,12 @@ async function main() {
   if (role === 'jobs') {
     const stop = await startJobs({ cfg, log, db, registry, livekit, audit, sessions });
     shutdown.unshift(stop);
+    // Liveness endpoint for the jobs pod (doc/11 §4.1). Answers only while the process is up.
+    const health = http.createServer((req, res) => {
+      res.writeHead(req.url === '/healthz' ? 200 : 404).end();
+    });
+    health.listen(cfg.PORT, cfg.HOST);
+    shutdown.unshift(() => new Promise<void>((resolve) => health.close(() => resolve())));
   } else {
     const oidc = await OidcService.create(cfg);
     const bus = new EventBus(cfg.DATABASE_URL_JOBS, log);

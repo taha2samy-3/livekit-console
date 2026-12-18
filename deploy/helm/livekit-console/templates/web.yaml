@@ -1,0 +1,42 @@
+{{- $c := dict "component" "web" "Release" .Release "Chart" .Chart "Values" .Values }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}-web
+  labels: {{- include "lkc.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.web.replicas }}
+  selector:
+    matchLabels: {{- include "lkc.selector" $c | nindent 6 }}
+  template:
+    metadata:
+      labels: {{- include "lkc.selector" $c | nindent 8 }}
+    spec:
+      serviceAccountName: {{ .Release.Name }}
+      automountServiceAccountToken: false
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext: { runAsNonRoot: true, seccompProfile: { type: RuntimeDefault } }
+      containers:
+        - name: web
+          image: {{ include "lkc.webImage" . }}
+          imagePullPolicy: {{ .Values.image.web.pullPolicy }}
+          ports: [ { name: http, containerPort: 8080 } ]
+          readinessProbe: { httpGet: { path: /healthz, port: http } }
+          livenessProbe: { httpGet: { path: /healthz, port: http } }
+          resources: {{- toYaml .Values.web.resources | nindent 12 }}
+          {{- include "lkc.containerSecurity" . | nindent 10 }}
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - { name: tmp, emptyDir: {} }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Release.Name }}-web
+  labels: {{- include "lkc.labels" . | nindent 4 }}
+spec:
+  selector: {{- include "lkc.selector" $c | nindent 4 }}
+  ports: [ { name: http, port: 80, targetPort: http } ]

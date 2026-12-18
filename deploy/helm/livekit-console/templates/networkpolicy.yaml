@@ -1,0 +1,71 @@
+{{- if .Values.networkPolicy.enabled }}
+{{- $np := .Values.networkPolicy }}
+# Default deny for every Console pod, then only what doc/11 §4.5 allows.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Release.Name }}-default-deny
+  labels: {{- include "lkc.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels: { app.kubernetes.io/name: {{ include "lkc.name" . }} }
+  policyTypes: [ Ingress, Egress ]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Release.Name }}-web
+  labels: {{- include "lkc.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels: { app.kubernetes.io/name: {{ include "lkc.name" . }}, app.kubernetes.io/component: web }
+  policyTypes: [ Ingress ]
+  ingress:
+    - from: [ { namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: {{ $np.ingressControllerNamespace }} } } } ]
+      ports: [ { port: 8080 } ]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Release.Name }}-server
+  labels: {{- include "lkc.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels: { app.kubernetes.io/name: {{ include "lkc.name" . }}, app.kubernetes.io/component: server }
+  policyTypes: [ Ingress, Egress ]
+  ingress:
+    - from: [ { namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: {{ $np.ingressControllerNamespace }} } } } ]
+      ports: [ { port: 3000 } ]
+    # LiveKit posts webhooks from its own namespace, over the in-cluster Service only.
+    - from: [ { namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: {{ $np.livekitNamespace }} } } } ]
+      ports: [ { port: 3000 } ]
+  egress:
+    {{- include "lkc.egress" . | nindent 4 }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Release.Name }}-jobs
+  labels: {{- include "lkc.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels: { app.kubernetes.io/name: {{ include "lkc.name" . }}, app.kubernetes.io/component: jobs }
+  policyTypes: [ Egress ]
+  egress:
+    {{- include "lkc.egress" . | nindent 4 }}
+---
+# The migration hook only talks to Postgres.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Release.Name }}-migrate
+  labels: {{- include "lkc.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels: { app.kubernetes.io/name: {{ include "lkc.name" . }}, app.kubernetes.io/component: migrate }
+  policyTypes: [ Egress ]
+  egress:
+    - to: [ { namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: {{ $np.dnsNamespace }} } } } ]
+      ports: [ { port: 53, protocol: UDP }, { port: 53, protocol: TCP } ]
+    {{- include "lkc.postgresEgress" . | nindent 4 }}
+{{- end }}

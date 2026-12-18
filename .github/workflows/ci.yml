@@ -52,3 +52,32 @@ jobs:
           restore-keys: pnpm-${{ runner.os }}-
       - run: pnpm install --frozen-lockfile
       - run: pnpm test:integration
+
+  deploy:
+    name: Helm chart and container images
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: azure/setup-helm@v4
+      - name: Lint and render the chart
+        run: |
+          helm lint deploy/helm/livekit-console
+          helm template t deploy/helm/livekit-console > /dev/null
+      - name: Build images
+        run: |
+          docker build -f deploy/docker/server.Dockerfile -t lkc-server:ci .
+          docker build -f deploy/docker/web.Dockerfile -t lkc-web:ci .
+      - name: Web image serves the shell with a strict CSP
+        run: |
+          docker run -d --name web -p 8080:8080 lkc-web:ci
+          for i in $(seq 1 20); do curl -fsS localhost:8080/healthz && break; sleep 1; done
+          headers=$(curl -fsSI localhost:8080/some/spa/route)
+          echo "$headers"
+          echo "$headers" | grep -i "content-security-policy: .*script-src 'self' 'sha256-"
+          echo "$headers" | grep -i "x-content-type-options: nosniff"
+          curl -fsS localhost:8080/some/spa/route | grep -q '<div id="root">'
+      - name: Server image runs as non-root and can find its migrations
+        run: |
+          test "$(docker run --rm --entrypoint id lkc-server:ci -u)" != "0"
+          docker run --rm --entrypoint node lkc-server:ci -e "require('node:fs').accessSync('drizzle/0001_foundation.sql'); require('node:fs').accessSync('dist/main.js')"
