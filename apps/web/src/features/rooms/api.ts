@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { CreateRoomInput, ParticipantDto, RoomDto } from '@lkc/shared';
+import type { CreateRoomInput, ParticipantDto, RoomDto, UpdateParticipantInput } from '@lkc/shared';
 import { api, projectPath } from '../../lib/api';
 import { participantsKey, roomKey, roomsKey } from '../../lib/live';
 
@@ -75,6 +75,18 @@ export function useRemoveParticipant(project: string, room: string) {
       api<void>(projectPath(project, `/rooms/${enc(room)}/participants/${enc(identity)}`), {
         method: 'DELETE',
       }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: participantsKey(project, room) }),
+  });
+}
+
+export function useUpdateParticipant(project: string, room: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { identity: string; input: UpdateParticipantInput }) =>
+      api<ParticipantDto>(
+        projectPath(project, `/rooms/${enc(room)}/participants/${enc(v.identity)}`),
+        { method: 'PATCH', json: v.input },
+      ),
     onSuccess: () => qc.invalidateQueries({ queryKey: participantsKey(project, room) }),
   });
 }
