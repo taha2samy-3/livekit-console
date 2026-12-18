@@ -45,6 +45,15 @@ const envSchema = z.object({
 
   MCP_ENABLED: bool.default(false),
   MCP_WRITE_ENABLED: bool.default(false),
+
+  /** Alert e-mail (doc/12 §5): smtp(s)://user:pass@host:port. Unset = e-mail channels fail with a clear error. */
+  SMTP_URL: z.string().optional(),
+  ALERTS_EMAIL_FROM: z.string().default('livekit-console@localhost'),
+  /** P3-07: HMAC key shared with the Keycloak event listener SPI. Unset = the endpoint is off. */
+  KEYCLOAK_EVENTS_SECRET: z.string().min(32).optional(),
+  /** P3-08: MoveParticipant / ForwardParticipant and PerformRpc, after testing on your LiveKit version. */
+  FEATURE_PARTICIPANT_MOVE: bool.default(false),
+  FEATURE_PARTICIPANT_RPC: bool.default(false),
 });
 
 export type Config = z.infer<typeof envSchema> & { secureCookies: boolean };

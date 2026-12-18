@@ -262,3 +262,15 @@ export function autoRecordHook(pool: pg.Pool, egress: EgressService, log: Logger
     );
   };
 }
+
+/** A project's settings for system code (jobs, MCP gate) that runs before any permission check. */
+export async function loadProjectSettings(
+  pool: Pick<pg.Pool, 'query'>,
+  projectId: string,
+): Promise<ProjectSettings> {
+  const { rows } = await pool.query<{ settings: unknown }>(
+    `SELECT settings FROM project_settings WHERE project_id = $1`,
+    [projectId],
+  );
+  return readSettings(rows[0]?.settings);
+}

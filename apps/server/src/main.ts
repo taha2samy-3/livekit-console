@@ -34,6 +34,15 @@ import { autoRecordHook, loadPlatformTelemetry, SettingsService } from './servic
 import { senderFor, testExport } from './otel/export.js';
 import { startTelemetry } from './telemetry/index.js';
 import { startJobs } from './jobs/worker.js';
+import { AlertService } from './services/alerts.js';
+import { AutomationEngine, AutomationService } from './services/automations.js';
+import { ListViewService } from './services/listViews.js';
+import { ChannelService, Notifier } from './services/notify.js';
+import { PlatformSettingsService } from './services/platformSettings.js';
+import { loadProjectSettings } from './services/settings.js';
+import { Deprovisioner } from './services/deprovision.js';
+import { KeycloakAdmin } from './auth/keycloakAdmin.js';
+import { McpRateLimiter } from './mcp/server.js';
 
 /** One image, three roles (doc/11 §4.1): ROLE=api | jobs | migrate (or `main.js migrate`). */
 async function main() {
@@ -86,16 +95,51 @@ async function main() {
     const bus = new EventBus(cfg.DATABASE_URL_JOBS, log);
     await bus.start();
     shutdown.unshift(() => bus.stop());
-    const roomService = new RoomService({ livekit, audit });
+    const roomService = new RoomService({
+      livekit,
+      audit,
+      features: {
+        participantMove: cfg.FEATURE_PARTICIPANT_MOVE,
+        participantRpc: cfg.FEATURE_PARTICIPANT_RPC,
+      },
+    });
     const store = new S3ObjectStore(cfg.SECRETS_DIR);
     const storage = new StorageService(db.app, store, audit);
     const egress = new EgressService({ db: db.app, livekit, storage, store, audit });
+    const sip = new SipService(db.app, livekit, audit);
+    const agents = new AgentService(db.app, livekit, audit);
+    const wideEvents = new WideEventService(db.app, audit);
+    const history = new SessionService(db.app, audit);
+    const auditLog = new AuditLogService(db.app, audit);
+    const whereIs = new WhereIsService(db.app, roomService, audit);
+    const overview = new OverviewService(db.app, roomService, audit);
+    const notifier = new Notifier({
+      secretsDir: cfg.SECRETS_DIR,
+      smtpUrl: cfg.SMTP_URL,
+      from: cfg.ALERTS_EMAIL_FROM,
+    });
+    const automationEngine = new AutomationEngine({
+      pool: db.systemPool,
+      registry,
+      rooms: roomService,
+      egress,
+      agents,
+      notifier,
+      log,
+    });
     const webhooks = new WebhookPipeline(
       db.systemPool,
       registry,
       livekit,
       log,
       autoRecordHook(db.systemPool, egress, log),
+      (project, event) => automationEngine.onEvent(project, event),
+    );
+    const platformSettings = new PlatformSettingsService(
+      db.systemPool,
+      audit,
+      { enabled: cfg.MCP_ENABLED, writeEnabled: cfg.MCP_WRITE_ENABLED },
+      cfg.PUBLIC_URL,
     );
     const consoleEvents = new ConsoleEventWriter(db.systemPool, log);
     shutdown.unshift(() => consoleEvents.flush());
@@ -106,10 +150,10 @@ async function main() {
       sessions,
       registry,
       rooms: roomService,
-      history: new SessionService(db.app, audit),
-      auditLog: new AuditLogService(db.app, audit),
-      whereIs: new WhereIsService(db.app, roomService, audit),
-      overview: new OverviewService(db.app, roomService, audit),
+      history,
+      auditLog,
+      whereIs,
+      overview,
       platform: new PlatformService(registry, livekit, audit, db.systemPool),
       auth: { cfg, oidc, sessions, sealer, audit },
       events: {
@@ -127,9 +171,9 @@ async function main() {
         db: db.app,
       },
       ops: {
-        sip: new SipService(db.app, livekit, audit),
-        agents: new AgentService(db.app, livekit, audit),
-        wideEvents: new WideEventService(db.app, audit),
+        sip,
+        agents,
+        wideEvents,
         settings: new SettingsService(db.app, db.systemPool, audit),
         traceLink: async () =>
           (await loadPlatformTelemetry(db.systemPool)).traceLinkTemplate ?? null,
@@ -139,6 +183,62 @@ async function main() {
             cfg.DEPLOYMENT_ENVIRONMENT,
           ),
       },
+      phase3: {
+        automations: new AutomationService(db.app, audit),
+        alerts: new AlertService(db.app, audit),
+        channels: new ChannelService(db.app, audit, notifier),
+        listViews: new ListViewService(db.app, audit),
+        platformSettings,
+        rooms: roomService,
+      },
+      mcp: {
+        services: {
+          registry,
+          rooms: roomService,
+          history,
+          auditLog,
+          whereIs,
+          overview,
+          egress,
+          sip,
+          agents,
+          wideEvents,
+        },
+        audit,
+        limiter: new McpRateLimiter(),
+        version: process.env['npm_package_version'] ?? '0.0.0',
+        publicUrl: cfg.PUBLIC_URL,
+        issuer: cfg.OIDC_ISSUER,
+        gate: {
+          platform: () => platformSettings.effectiveMcp(),
+          project: async (p) => (await loadProjectSettings(db.systemPool, p.id)).mcp,
+        },
+      },
+      ...(cfg.KEYCLOAK_EVENTS_SECRET
+        ? {
+            keycloakEvents: {
+              secret: cfg.KEYCLOAK_EVENTS_SECRET,
+              pool: db.systemPool,
+              ...(cfg.KEYCLOAK_REALM ? { realm: cfg.KEYCLOAK_REALM } : {}),
+              deprovision: (sub: string, source: 'event') =>
+                new Deprovisioner({
+                  pool: db.systemPool,
+                  registry,
+                  livekit,
+                  sessions,
+                  audit,
+                  // Only deprovision() runs here; it never calls Keycloak.
+                  keycloak: new KeycloakAdmin({
+                    baseUrl: cfg.KEYCLOAK_ADMIN_URL ?? cfg.OIDC_ISSUER,
+                    realm: cfg.KEYCLOAK_REALM ?? '',
+                    clientId: cfg.KEYCLOAK_ADMIN_CLIENT_ID ?? '',
+                    clientSecret: cfg.KEYCLOAK_ADMIN_CLIENT_SECRET ?? '',
+                  }),
+                  log,
+                }).deprovision(sub, source),
+            },
+          }
+        : {}),
       consoleEvents,
     });
     await app.listen({ host: cfg.HOST, port: cfg.PORT });

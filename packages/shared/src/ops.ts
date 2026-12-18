@@ -377,6 +377,10 @@ export const projectSettingsSchema = z.object({
     })
     .default({ language: '', theme: '' }),
   telemetry: projectTelemetrySchema.default({ enabled: false, pii: 'hashed' }),
+  /** doc/10 §5: per-project MCP switch, under the platform switch. */
+  mcp: z
+    .object({ allowed: z.boolean().default(true), writeAllowed: z.boolean().default(true) })
+    .default({ allowed: true, writeAllowed: true }),
 });
 export type ProjectSettings = z.infer<typeof projectSettingsSchema>;
 export type ProjectSettingsInput = z.input<typeof projectSettingsSchema>;
