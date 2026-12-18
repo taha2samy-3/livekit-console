@@ -12,7 +12,10 @@
     "expand": "Expand sidebar",
     "openMenu": "Open menu",
     "history": "History",
-    "sessions": "Sessions"
+    "sessions": "Sessions",
+    "whereis": "Where is…",
+    "admin": "Admin",
+    "audit": "Audit log"
   },
   "top": {
     "project": "Project",
@@ -220,6 +223,50 @@
       "participant.aborted": "{who} connection aborted",
       "track.published": "{who} published {source}",
       "track.unpublished": "{who} unpublished {source}"
+    }
+  },
+  "whereis": {
+    "title": "Where is…",
+    "placeholder": "Name, email, identity or phone number",
+    "hintTitle": "Find a person",
+    "hintBody": "Type at least 2 characters to see where someone is right now and what they joined today.",
+    "truncated": "Only the 50 newest rooms were searched.",
+    "live": "Online now",
+    "notOnline": "Not online in any room.",
+    "today": "Last 24 hours",
+    "noHistory": "No sessions in the last 24 hours.",
+    "noMic": "No microphone",
+    "micMuted": "Muted",
+    "micOn": "Mic on",
+    "cameraOn": "Camera on",
+    "cameraOff": "Camera off"
+  },
+  "audit": {
+    "title": "Audit log",
+    "actor": "Actor",
+    "action": "Action starts with",
+    "result": "Result",
+    "details": "Details",
+    "emptyTitle": "No audit entries",
+    "emptyBody": "Nothing matches these filters.",
+    "col": {
+      "time": "Time",
+      "actor": "Actor",
+      "action": "Action",
+      "target": "Target",
+      "result": "Result",
+      "ip": "IP"
+    },
+    "results": {
+      "success": "Success",
+      "denied": "Denied",
+      "error": "Error"
+    },
+    "via": {
+      "web": "web",
+      "mcp": "MCP",
+      "service": "service",
+      "system": "system"
     }
   }
 }

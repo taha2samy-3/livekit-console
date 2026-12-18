@@ -12,6 +12,8 @@ import { NoProjects, NotFound } from './features/shell/SystemPages';
 import { RoomsPage } from './features/rooms/RoomsPage';
 import { RoomPage } from './features/rooms/RoomPage';
 import { SessionsPage } from './features/history/SessionsPage';
+import { WhereIsPage } from './features/whereis/WhereIsPage';
+import { AuditPage } from './features/audit/AuditPage';
 import { SessionPage } from './features/history/SessionPage';
 
 const rootRoute = createRootRoute({ component: Outlet, notFoundComponent: NotFound });
@@ -101,9 +103,41 @@ const sessionRoute = createRoute({
   },
 });
 
+const whereIsRoute = createRoute({
+  getParentRoute: () => projectRoute,
+  path: '/whereis',
+  component: function WhereIs() {
+    const { project } = projectRoute.useParams();
+    return <WhereIsPage project={project} />;
+  },
+});
+const auditSearch = z.object({
+  range: z.enum(['24h', '7d', '30d', 'all']).catch('7d').default('7d'),
+  actor: z.string().catch('').default(''),
+  action: z.string().catch('').default(''),
+  result: z.enum(['', 'success', 'denied', 'error']).catch('').default(''),
+});
+const auditRoute = createRoute({
+  getParentRoute: () => projectRoute,
+  path: '/audit',
+  validateSearch: auditSearch,
+  component: function Audit() {
+    const { project } = projectRoute.useParams();
+    return <AuditPage project={project} filters={auditRoute.useSearch()} />;
+  },
+});
+
 const routeTree = rootRoute.addChildren([
   indexRoute,
-  projectRoute.addChildren([projectIndexRoute, roomsRoute, roomRoute, sessionsRoute, sessionRoute]),
+  projectRoute.addChildren([
+    projectIndexRoute,
+    roomsRoute,
+    roomRoute,
+    sessionsRoute,
+    sessionRoute,
+    whereIsRoute,
+    auditRoute,
+  ]),
 ]);
 
 export const router = createRouter({ routeTree, defaultPreload: 'intent' });

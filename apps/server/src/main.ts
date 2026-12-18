@@ -14,6 +14,8 @@ import { AuditWriter } from './services/audit.js';
 import { EventsService } from './services/events.js';
 import { ProjectRegistry } from './services/projects.js';
 import { RoomService } from './services/rooms.js';
+import { AuditLogService } from './services/auditLog.js';
+import { WhereIsService } from './services/whereIs.js';
 import { SessionService } from './services/sessions.js';
 import { startJobs } from './jobs/worker.js';
 
@@ -57,14 +59,17 @@ async function main() {
     const bus = new EventBus(cfg.DATABASE_URL_JOBS, log);
     await bus.start();
     shutdown.unshift(() => bus.stop());
+    const roomService = new RoomService({ livekit, audit });
     const app = await buildApp({
       log,
       db,
       oidc,
       sessions,
       registry,
-      rooms: new RoomService({ livekit, audit }),
+      rooms: roomService,
       history: new SessionService(db.app, audit),
+      auditLog: new AuditLogService(db.app, audit),
+      whereIs: new WhereIsService(db.app, roomService, audit),
       auth: { cfg, oidc, sessions, sealer, audit },
       events: {
         bus,

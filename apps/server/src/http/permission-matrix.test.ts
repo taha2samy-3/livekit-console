@@ -8,6 +8,8 @@ import type { FastifyInstance, HTTPMethods } from 'fastify';
 import { ROLES, roleHasPermission, type Permission, type Role } from '@lkc/shared';
 import { buildApp } from './app.js';
 import { RoomService } from '../services/rooms.js';
+import { AuditLogService } from '../services/auditLog.js';
+import { WhereIsService } from '../services/whereIs.js';
 import { SessionService } from '../services/sessions.js';
 import {
   FakeLiveKit,
@@ -45,7 +47,8 @@ function bodyFor(method: string, url: string): unknown {
 }
 
 const fill = (url: string, params = PARAMS) =>
-  url.replace(/:(\w+)/g, (_, k: string) => params[k] ?? k);
+  url.replace(/:(\w+)/g, (_, k: string) => params[k] ?? k) +
+  (url.endsWith('/whereis') ? '?q=sa' : '');
 
 let app: FastifyInstance;
 let audit: MemoryAudit;
@@ -53,14 +56,17 @@ const routes: RouteInfo[] = [];
 
 beforeAll(async () => {
   audit = new MemoryAudit();
+  const roomSvc = new RoomService({ livekit: new FakeLiveKit(), audit });
   app = await buildApp({
     log: silentLog,
     db: { systemPool: null as never },
     oidc: fakeOidc,
     sessions: noSessions,
     registry: new FakeRegistry(),
-    rooms: new RoomService({ livekit: new FakeLiveKit(), audit }),
+    rooms: roomSvc,
     history: new SessionService(fakeSessionDb(), audit),
+    auditLog: new AuditLogService(fakeSessionDb(), audit),
+    whereIs: new WhereIsService(fakeSessionDb(), roomSvc, audit),
     rateLimitPerMinute: 100_000,
   });
   await app.ready();
@@ -74,6 +80,9 @@ const ROUTE_TABLE: RouteInfo[] = [
   { method: 'GET', url: '/api/v1/projects/:project/sessions', permission: 'rooms:read' },
   { method: 'GET', url: '/api/v1/projects/:project/sessions/:id', permission: 'rooms:read' },
   { method: 'GET', url: '/api/v1/projects/:project/sessions/:id/export', permission: 'rooms:read' },
+  { method: 'GET', url: '/api/v1/projects/:project/whereis', permission: 'rooms:read' },
+  { method: 'GET', url: '/api/v1/projects/:project/audit', permission: 'audit:read' },
+  { method: 'GET', url: '/api/v1/projects/:project/audit/export', permission: 'audit:read' },
   { method: 'GET', url: '/api/v1/projects/:project/rooms', permission: 'rooms:read' },
   { method: 'POST', url: '/api/v1/projects/:project/rooms', permission: 'rooms:write' },
   { method: 'GET', url: '/api/v1/projects/:project/rooms/:room', permission: 'rooms:read' },
@@ -130,6 +139,12 @@ describe('route inventory', () => {
       registry: new FakeRegistry(),
       rooms: new RoomService({ livekit: new FakeLiveKit(), audit: new MemoryAudit() }),
       history: new SessionService(fakeSessionDb(), new MemoryAudit()),
+      auditLog: new AuditLogService(fakeSessionDb(), new MemoryAudit()),
+      whereIs: new WhereIsService(
+        fakeSessionDb(),
+        new RoomService({ livekit: new FakeLiveKit(), audit: new MemoryAudit() }),
+        new MemoryAudit(),
+      ),
     });
     await f.ready();
     expect(declared.sort()).toEqual(ROUTE_TABLE.map((r) => `${r.method} ${r.url}`).sort());
