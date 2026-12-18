@@ -15,11 +15,11 @@ import {
   Menu,
   PanelLeftClose,
   PanelLeftOpen,
-  Radio,
   type LucideIcon,
 } from 'lucide-react';
 import type { Permission } from '@lkc/shared';
 import { LANGS, setLang, type Lang } from '../../i18n';
+import { Logo } from '../../components/ui/Logo';
 import { getMe, logout } from '../../lib/api';
 import { getThemePref, setThemePref, THEMES, type ThemePref } from '../../lib/theme';
 import { useCan, useMe, useProjectSummary } from '../../lib/session';
@@ -363,7 +363,7 @@ export function AppShell({ project, children }: { project: string; children: Rea
         >
           <Menu aria-hidden className="size-4" />
         </Button>
-        <Radio aria-hidden className="size-5 text-accent" />
+        <Logo />
         <span className="hidden font-semibold sm:inline">{t('app.name')}</span>
         <ProjectSwitcher project={project} />
         <ConnectionBadge project={project} />
