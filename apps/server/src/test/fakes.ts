@@ -126,3 +126,30 @@ export const bearer = (role: Role, projects = 'support') => ({
 });
 
 export const noSessions = { load: async () => null } as unknown as SessionStore;
+
+/**
+ * A Db stand-in for route-level tests: the first statement of a transaction is `set_config`, the
+ * second is the session row query, anything after returns no rows. Not a SQL engine; the real
+ * queries are covered by the integration tests.
+ */
+export const FAKE_SESSION_ID = '0193f002-0000-7000-8000-000000000001';
+export function fakeSessionDb(): never {
+  const row = {
+    id: FAKE_SESSION_ID,
+    room_name: 'support--r1',
+    started_at: new Date('2026-01-01T12:00:00Z'),
+    ended_at: new Date('2026-01-01T12:46:00Z'),
+    ended_reason: 'finished',
+    peak_participants: 4,
+    has_recording: false,
+    has_sip: false,
+    has_agent: true,
+    aborted: '0',
+  };
+  return {
+    transaction: async (fn: (tx: unknown) => Promise<unknown>) => {
+      let n = 0;
+      return fn({ execute: async () => ({ rows: n++ === 1 ? [row] : [] }) });
+    },
+  } as never;
+}
