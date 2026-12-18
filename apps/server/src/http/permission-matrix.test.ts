@@ -25,6 +25,12 @@ import { SipService } from '../services/sip.js';
 import { AgentService } from '../services/agents.js';
 import { WideEventService } from '../services/wideEvents.js';
 import { SettingsService } from '../services/settings.js';
+import type { Phase3Deps } from './routes/phase3.js';
+import { AutomationService } from '../services/automations.js';
+import { AlertService } from '../services/alerts.js';
+import { ChannelService, Notifier } from '../services/notify.js';
+import { ListViewService } from '../services/listViews.js';
+import { PlatformSettingsService } from '../services/platformSettings.js';
 import {
   FakeLiveKit,
   FakeRegistry,
@@ -74,6 +80,25 @@ function opsDeps(audit: MemoryAudit): OpsDeps {
   };
 }
 
+const ALL_FEATURES = { participantMove: true, participantRpc: true };
+
+function phase3Deps(audit: MemoryAudit): Phase3Deps {
+  const db = fakeMediaDb();
+  return {
+    automations: new AutomationService(db, audit),
+    alerts: new AlertService(db, audit),
+    channels: new ChannelService(db, audit, new Notifier({ from: 'x@test' })),
+    listViews: new ListViewService(db, audit),
+    platformSettings: new PlatformSettingsService(
+      emptyPool,
+      audit,
+      { enabled: true, writeEnabled: true },
+      'https://console.test',
+    ),
+    rooms: new RoomService({ livekit: new FakeLiveKit(), audit, features: ALL_FEATURES }),
+  };
+}
+
 type RouteInfo = {
   method: HTTPMethods;
   url: string;
@@ -86,6 +111,7 @@ const PARAMS: Record<string, string> = {
   identity: 'u1',
   trackSid: 'TR_abc',
   id: FAKE_SESSION_ID,
+  scope: 'sessions',
 };
 
 /** A valid body per route, so that an allowed role passes validation. */
@@ -140,6 +166,28 @@ function bodyFor(method: string, url: string, role: Role = 'admin'): unknown {
   if (method === 'PUT' && url.endsWith('/settings')) return {};
   if (method === 'PUT' && url.endsWith('/telemetry')) return { enabled: false, pii: 'hashed' };
   if (url.endsWith('/telemetry/reexport')) return { from: '2026-01-01T00:00:00Z' };
+  // Phase 3
+  if (url.endsWith('/automations') || url.endsWith('/automations/:id'))
+    return method === 'POST' || method === 'PUT'
+      ? {
+          name: 'a',
+          trigger: { type: 'event', event: 'room_started' },
+          actions: [{ type: 'end_room' }],
+        }
+      : undefined;
+  if (method === 'POST' && url.endsWith('/channels'))
+    return { type: 'webhook', name: 'c', urlRef: 'ALERTS_URL' };
+  if (
+    (method === 'POST' && url.endsWith('/alerts')) ||
+    (method === 'PUT' && url.endsWith('/alerts/:id'))
+  )
+    return { name: 'al', kind: 'egress_failures', threshold: 3, windowMinutes: 10 };
+  if (method === 'POST' && url.endsWith('/views/:scope'))
+    return { name: 'v', params: { room: 'r1' } };
+  if (url.endsWith('/move')) return { destinationRoom: 'r2' };
+  if (url.endsWith('/rpc')) return { method: 'ping' };
+  if (method === 'PUT' && url.endsWith('/platform/mcp'))
+    return { enabled: true, writeEnabled: false };
   return undefined;
 }
 
@@ -174,6 +222,7 @@ beforeAll(async () => {
     platform: new PlatformService(new FakeRegistry(), new FakeLiveKit(), audit, null as never),
     media: mediaDeps(audit),
     ops: opsDeps(audit),
+    phase3: phase3Deps(audit),
     rateLimitPerMinute: 100_000,
   });
   await app.ready();
@@ -370,6 +419,53 @@ const ROUTE_TABLE: RouteInfo[] = [
   { method: 'GET', url: '/api/v1/platform/telemetry/status', permission: 'platform:admin' },
   { method: 'POST', url: '/api/v1/platform/telemetry/test', permission: 'platform:admin' },
   { method: 'GET', url: '/api/v1/telemetry/trace-link', permission: 'authenticated' },
+  // Phase 3 (doc/22)
+  { method: 'GET', url: '/api/v1/projects/:project/automations', permission: 'automations:read' },
+  { method: 'POST', url: '/api/v1/projects/:project/automations', permission: 'automations:write' },
+  {
+    method: 'PUT',
+    url: '/api/v1/projects/:project/automations/:id',
+    permission: 'automations:write',
+  },
+  {
+    method: 'DELETE',
+    url: '/api/v1/projects/:project/automations/:id',
+    permission: 'automations:write',
+  },
+  {
+    method: 'GET',
+    url: '/api/v1/projects/:project/automations/:id/runs',
+    permission: 'automations:read',
+  },
+  { method: 'GET', url: '/api/v1/projects/:project/channels', permission: 'alerts:read' },
+  { method: 'POST', url: '/api/v1/projects/:project/channels', permission: 'alerts:write' },
+  { method: 'DELETE', url: '/api/v1/projects/:project/channels/:id', permission: 'alerts:write' },
+  {
+    method: 'POST',
+    url: '/api/v1/projects/:project/channels/:id/test',
+    permission: 'alerts:write',
+  },
+  { method: 'GET', url: '/api/v1/projects/:project/alerts', permission: 'alerts:read' },
+  { method: 'POST', url: '/api/v1/projects/:project/alerts', permission: 'alerts:write' },
+  { method: 'PUT', url: '/api/v1/projects/:project/alerts/:id', permission: 'alerts:write' },
+  { method: 'DELETE', url: '/api/v1/projects/:project/alerts/:id', permission: 'alerts:write' },
+  { method: 'GET', url: '/api/v1/projects/:project/alert-events', permission: 'alerts:read' },
+  { method: 'GET', url: '/api/v1/projects/:project/views/:scope', permission: 'rooms:read' },
+  { method: 'POST', url: '/api/v1/projects/:project/views/:scope', permission: 'rooms:read' },
+  { method: 'DELETE', url: '/api/v1/projects/:project/views/:scope/:id', permission: 'rooms:read' },
+  {
+    method: 'POST',
+    url: '/api/v1/projects/:project/rooms/:room/participants/:identity/move',
+    permission: 'participants:write',
+  },
+  {
+    method: 'POST',
+    url: '/api/v1/projects/:project/rooms/:room/participants/:identity/rpc',
+    permission: 'participants:write',
+  },
+  { method: 'GET', url: '/api/v1/features', permission: 'authenticated' },
+  { method: 'GET', url: '/api/v1/platform/mcp', permission: 'platform:admin' },
+  { method: 'PUT', url: '/api/v1/platform/mcp', permission: 'platform:admin' },
 ];
 
 describe('route inventory', () => {
@@ -414,6 +510,8 @@ describe('route inventory', () => {
     await mediaRoutes(f, { ...mediaDeps(new MemoryAudit()), registry: new FakeRegistry() });
     const { opsRoutes } = await import('./routes/ops.js');
     await opsRoutes(f, { ...opsDeps(new MemoryAudit()), registry: new FakeRegistry() });
+    const { phase3Routes } = await import('./routes/phase3.js');
+    await phase3Routes(f, { ...phase3Deps(new MemoryAudit()), registry: new FakeRegistry() });
     await f.ready();
     expect(declared.sort()).toEqual(ROUTE_TABLE.map((r) => `${r.method} ${r.url}`).sort());
     expect(routes).toHaveLength(ROUTE_TABLE.length);

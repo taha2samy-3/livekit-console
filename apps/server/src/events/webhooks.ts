@@ -97,6 +97,8 @@ export class WebhookPipeline {
     private readonly log: Logger,
     /** Called after a `room_started` is committed (auto-recording, P2-16). Errors are logged. */
     private readonly onRoomStarted?: (project: ProjectContext, fullRoom: string) => Promise<void>,
+    /** Called after any stored event for a known project (automations, P3-04). Errors are logged. */
+    private readonly onEvent?: (project: ProjectContext, event: WebhookEvent) => Promise<void>,
   ) {}
 
   async receive(
@@ -186,6 +188,10 @@ export class WebhookPipeline {
       if (project && event.event === 'room_started' && event.room?.name && this.onRoomStarted)
         void this.onRoomStarted(project, event.room.name).catch((err) =>
           this.log.error({ err, room: event.room?.name }, 'room_started hook failed'),
+        );
+      if (project && this.onEvent)
+        void this.onEvent(project, event).catch((err) =>
+          this.log.error({ err, event: event.event }, 'event hook failed'),
         );
       return { status: 'stored', eventId: event.id, projectId: project?.id ?? null };
     } catch (err) {

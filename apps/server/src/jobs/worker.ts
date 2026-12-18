@@ -16,6 +16,14 @@ import { buildWideEvents, ConsoleEventWriter, wideEventRetention } from '../serv
 import { checkAgentHealth } from '../services/agents.js';
 import { runOtelExport } from '../otel/export.js';
 import { IDEMPOTENCY_TTL_HOURS } from '../services/idempotency.js';
+import { AgentService } from '../services/agents.js';
+import { alertEventRetention, evaluateAlerts } from '../services/alerts.js';
+import { AutomationEngine, automationRunRetention } from '../services/automations.js';
+import { EgressService } from '../services/egress.js';
+import { Notifier } from '../services/notify.js';
+import { RoomService } from '../services/rooms.js';
+import { StorageService } from '../services/storage.js';
+import { keycloakEventRetention } from '../http/routes/keycloakEvents.js';
 
 export type JobDeps = {
   cfg: Config;
@@ -37,6 +45,29 @@ export async function startJobs(d: JobDeps): Promise<() => Promise<void>> {
   const boss = new PgBoss({ connectionString: d.cfg.DATABASE_URL_JOBS, schema: 'pgboss' });
   boss.on('error', (err) => d.log.error({ err }, 'pg-boss error'));
   await boss.start();
+
+  // Phase 3: schedules for automations and the in-console alert evaluator (doc/22).
+  const notifier = new Notifier({
+    secretsDir: d.cfg.SECRETS_DIR,
+    smtpUrl: d.cfg.SMTP_URL,
+    from: d.cfg.ALERTS_EMAIL_FROM,
+  });
+  const store = new S3ObjectStore(d.cfg.SECRETS_DIR);
+  const automations = new AutomationEngine({
+    pool: d.db.systemPool,
+    registry: d.registry,
+    rooms: new RoomService({ livekit: d.livekit, audit: d.audit }),
+    egress: new EgressService({
+      db: d.db.app,
+      livekit: d.livekit,
+      storage: new StorageService(d.db.app, store, d.audit),
+      store,
+      audit: d.audit,
+    }),
+    agents: new AgentService(d.db.app, d.livekit, d.audit),
+    notifier,
+    log: d.log,
+  });
 
   const jobs: JobDef[] = [
     {
@@ -80,6 +111,9 @@ export async function startJobs(d: JobDeps): Promise<() => Promise<void>> {
           `DELETE FROM idempotency_keys WHERE created_at < now() - make_interval(hours => $1)`,
           [IDEMPOTENCY_TTL_HOURS],
         );
+        await automationRunRetention(d.db.systemPool);
+        await alertEventRetention(d.db.systemPool);
+        await keycloakEventRetention(d.db.systemPool);
       },
     },
     {
@@ -97,6 +131,24 @@ export async function startJobs(d: JobDeps): Promise<() => Promise<void>> {
           piiSecret: d.cfg.OTEL_PII_KEY ?? d.cfg.SESSION_ENC_KEY,
           environment: d.cfg.DEPLOYMENT_ENVIRONMENT,
           secretsDir: d.cfg.SECRETS_DIR,
+        }),
+    },
+    // Phase 3 (doc/22)
+    {
+      name: 'automation-schedules',
+      cron: '* * * * *',
+      run: () => automations.runSchedules(new Date()),
+    },
+    {
+      name: 'alerts',
+      cron: '* * * * *',
+      run: () =>
+        evaluateAlerts({
+          pool: d.db.systemPool,
+          registry: d.registry,
+          notifier,
+          log: d.log,
+          publicUrl: d.cfg.PUBLIC_URL,
         }),
     },
   ];

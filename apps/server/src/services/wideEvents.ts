@@ -244,7 +244,9 @@ export class WideEventService {
   async views(actor: Actor, p: ProjectContext): Promise<SavedViewDto[]> {
     await assertPermission(this.audit, actor, p.id, 'events:read', 'events.view.list');
     const res = await scoped(this.db, this.scope(actor, p), (tx) =>
-      tx.execute<ViewRow>(sql`SELECT * FROM saved_views WHERE project_id = ${p.id} ORDER BY name`),
+      tx.execute<ViewRow>(
+        sql`SELECT * FROM saved_views WHERE project_id = ${p.id} AND scope = 'events' ORDER BY name`,
+      ),
     );
     return res.rows.map((r) => ({
       id: r.id,
@@ -293,7 +295,9 @@ export class WideEventService {
       { actor, projectId: p.id, action: 'events.view.delete', target: { type: 'view', id } },
       async () => {
         const res = await scoped(this.db, this.scope(actor, p), (tx) =>
-          tx.execute(sql`DELETE FROM saved_views WHERE project_id = ${p.id} AND id = ${id}::uuid`),
+          tx.execute(
+            sql`DELETE FROM saved_views WHERE project_id = ${p.id} AND scope = 'events' AND id = ${id}::uuid`,
+          ),
         );
         if (!res.rowCount) throw notFound('View');
       },

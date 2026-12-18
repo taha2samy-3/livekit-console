@@ -1,5 +1,13 @@
-import type { CreateRoomInput, ParticipantDto, RoomDto, UpdateParticipantInput } from '@lkc/shared';
-import { TrackSource } from '@livekit/protocol';
+import {
+  moveParticipantSchema,
+  performRpcSchema,
+  type CreateRoomInput,
+  type FeaturesDto,
+  type ParticipantDto,
+  type RoomDto,
+  type UpdateParticipantInput,
+} from '@lkc/shared';
+import { PerformRpcRequest, PerformRpcResponse, TrackSource } from '@livekit/protocol';
 import type { Actor } from '../auth/actor.js';
 import type { LiveKitAdapter } from '../livekit/adapter.js';
 import { participantDto, roomDto } from '../livekit/dto.js';
@@ -9,7 +17,18 @@ import { notFound, ServiceError } from './errors.js';
 import type { ProjectContext } from './projects.js';
 import { fromLiveKitRoom, toLiveKitRoom } from './roomScope.js';
 
-export type RoomServiceDeps = { livekit: LiveKitAdapter; audit: AuditWriter };
+export type RoomServiceDeps = {
+  livekit: LiveKitAdapter;
+  audit: AuditWriter;
+  /** P3-08 feature flags (off unless tested on your LiveKit version). */
+  features?: FeaturesDto;
+};
+
+/** The SDK's Twirp client; PerformRpc has no SDK method yet (P3-08). */
+type TwirpClient = {
+  rpc: { request(svc: string, method: string, data: unknown, headers: unknown): Promise<unknown> };
+  authHeader(grant: Record<string, unknown>): Promise<Record<string, string>>;
+};
 
 /**
  * Rooms and participants (P1-11, P1-12). Business logic lives here only (R2); REST and MCP call
@@ -292,6 +311,99 @@ export class RoomService {
           }),
         );
         return participantDto(updated);
+      },
+    );
+  }
+
+  features(): FeaturesDto {
+    return this.d.features ?? { participantMove: false, participantRpc: false };
+  }
+
+  /** P3-08: move (leave + join) or forward (stay + also join) to another room in the same project. */
+  async moveParticipant(
+    actor: Actor,
+    p: ProjectContext,
+    room: string,
+    identity: string,
+    raw: unknown,
+  ): Promise<void> {
+    const target = this.ptarget(room, identity);
+    const i = moveParticipantSchema.parse(raw);
+    const action = i.mode === 'move' ? 'participant.move' : 'participant.forward';
+    await assertPermission(this.d.audit, actor, p.id, 'participants:write', action, target);
+    if (!this.features().participantMove)
+      throw new ServiceError(
+        'conflict',
+        'Not available',
+        'Participant move is turned off on this server',
+      );
+    if (i.destinationRoom === room)
+      throw new ServiceError('validation', 'Invalid request', 'Pick another room');
+    const r = await this.requireRoom(p, room);
+    const dest = toLiveKitRoom(p, i.destinationRoom);
+    await audited(
+      this.d.audit,
+      { actor, projectId: p.id, action, target, details: { destinationRoom: i.destinationRoom } },
+      () =>
+        this.d.livekit.call(() =>
+          i.mode === 'move'
+            ? this.client(p).moveParticipant(r.name, identity, dest)
+            : this.client(p).forwardParticipant(r.name, identity, dest),
+        ),
+    );
+  }
+
+  /** P3-08: call an RPC method on a participant (usually an agent) and return its answer. */
+  async performRpc(
+    actor: Actor,
+    p: ProjectContext,
+    room: string,
+    identity: string,
+    raw: unknown,
+  ): Promise<{ payload: string }> {
+    const target = this.ptarget(room, identity);
+    const i = performRpcSchema.parse(raw);
+    await assertPermission(
+      this.d.audit,
+      actor,
+      p.id,
+      'participants:write',
+      'participant.rpc',
+      target,
+    );
+    if (!this.features().participantRpc)
+      throw new ServiceError('conflict', 'Not available', 'RPC is turned off on this server');
+    const r = await this.requireRoom(p, room);
+    return audited(
+      this.d.audit,
+      {
+        actor,
+        projectId: p.id,
+        action: 'participant.rpc',
+        target,
+        details: { method: i.method, payloadBytes: i.payload.length },
+      },
+      async () => {
+        const c = this.client(p) as unknown as TwirpClient;
+        const req = new PerformRpcRequest({
+          room: r.name,
+          destinationIdentity: identity,
+          method: i.method,
+          payload: i.payload,
+          responseTimeoutMs: i.responseTimeoutMs,
+        });
+        const data = await this.d.livekit.call(async () =>
+          c.rpc.request(
+            'RoomService',
+            'PerformRpc',
+            req.toJson(),
+            await c.authHeader({ roomAdmin: true, room: r.name }),
+          ),
+        );
+        return {
+          payload: PerformRpcResponse.fromJson(data as never, { ignoreUnknownFields: true })
+            .payload,
+        };
       },
     );
   }

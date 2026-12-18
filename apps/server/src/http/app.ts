@@ -14,6 +14,9 @@ import { authRoutes, type AuthRouteDeps } from './routes/auth.js';
 import { eventRoutes, type EventRouteDeps } from './routes/events.js';
 import { mediaRoutes, type MediaDeps } from './routes/media.js';
 import { opsRoutes, type OpsDeps } from './routes/ops.js';
+import { phase3Routes, type Phase3Deps } from './routes/phase3.js';
+import { mcpRoutes, type McpRouteDeps } from './routes/mcp.js';
+import { keycloakEventRoutes, type KeycloakEventDeps } from './routes/keycloakEvents.js';
 import type { ConsoleEventWriter } from '../services/wideEvents.js';
 import type { SessionStore } from '../auth/sessions.js';
 import type { ProjectRegistry } from '../services/projects.js';
@@ -43,6 +46,12 @@ export type AppDeps = {
   media?: MediaDeps;
   /** Phase 2 operations routes (SIP, agents, Event Log, settings, telemetry). */
   ops?: OpsDeps;
+  /** Phase 3: automations, alerts, channels, list views, move/RPC, MCP switches. */
+  phase3?: Phase3Deps;
+  /** MCP server on /mcp (doc/10); the Bearer check uses `oidc`. */
+  mcp?: Omit<McpRouteDeps, 'oidc'>;
+  /** Keycloak Event Listener SPI receiver (P3-07); only when KEYCLOAK_EVENTS_SECRET is set. */
+  keycloakEvents?: KeycloakEventDeps;
   /** `console.request` wide events (IMP-038); omitted in tests. */
   consoleEvents?: ConsoleEventWriter;
   rateLimitPerMinute?: number;
@@ -146,7 +155,10 @@ export async function buildApp(d: AppDeps): Promise<FastifyInstance> {
     keyGenerator: (req) =>
       req.cookies?.lkc_session ?? req.headers.authorization?.slice(-32) ?? req.ip,
     allowList: (req) =>
-      req.url === '/healthz' || req.url === '/readyz' || req.url.startsWith('/webhooks/'),
+      req.url === '/healthz' ||
+      req.url === '/readyz' ||
+      req.url.startsWith('/webhooks/') ||
+      req.url.startsWith('/internal/'),
   });
   await app.register(authPlugin, { oidc: d.oidc, sessions: d.sessions });
 
@@ -173,5 +185,8 @@ export async function buildApp(d: AppDeps): Promise<FastifyInstance> {
   if (d.events) await eventRoutes(app, { ...d.events, registry: d.registry });
   if (d.media) await mediaRoutes(app, { ...d.media, registry: d.registry });
   if (d.ops) await opsRoutes(app, { ...d.ops, registry: d.registry });
+  if (d.phase3) await phase3Routes(app, { ...d.phase3, registry: d.registry });
+  if (d.mcp) await mcpRoutes(app, { ...d.mcp, oidc: d.oidc });
+  if (d.keycloakEvents) await keycloakEventRoutes(app, d.keycloakEvents);
   return app;
 }

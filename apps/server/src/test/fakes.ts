@@ -102,6 +102,11 @@ export class FakeLiveKit extends LiveKitAdapter {
         new TrackInfo({ sid, muted })
       ),
       updateParticipant: async () => (log('updateParticipant'), participant),
+      moveParticipant: async () => void log('moveParticipant'),
+      forwardParticipant: async () => void log('forwardParticipant'),
+      // PerformRpc goes through the SDK's Twirp client (P3-08).
+      rpc: { request: async () => (log('performRpc'), { payload: 'pong' }) },
+      authHeader: async () => ({ Authorization: 'Bearer x' }),
     } as unknown as ReturnType<LiveKitAdapter['rooms']>;
   }
 
@@ -265,6 +270,28 @@ export function fakeMediaDb(): never {
     attrs: {},
     query: { type: 'participant.session', filters: [], groupBy: [], range: '24h' },
     settings: {},
+    // Phase 3 (automations, alerts, channels)
+    enabled: true,
+    trigger: { type: 'event', event: 'room_started' },
+    conditions: [],
+    actions: [{ type: 'end_room' }],
+    updated_at: at,
+    last_run_at: null,
+    last_status: null,
+    at,
+    detail: {},
+    threshold: 1,
+    window_minutes: 5,
+    channel_ids: [],
+    state: 'ok',
+    last_value: null,
+    last_eval_at: null,
+    last_change_at: null,
+    config: { urlRef: 'ALERTS_URL' },
+    rule_id: FAKE_SESSION_ID,
+    value: 0,
+    message: 'x',
+    automation_id: FAKE_SESSION_ID,
   };
   return {
     transaction: async (fn: (tx: unknown) => Promise<unknown>) => {
