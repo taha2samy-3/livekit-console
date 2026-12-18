@@ -36,7 +36,8 @@
   },
   "user": {
     "roles": "Roles",
-    "logout": "Log out"
+    "logout": "Log out",
+    "platform": "Platform"
   },
   "connection": {
     "ok": "Connected",
@@ -305,6 +306,45 @@
       "participant_connection_aborted": "{who} connection aborted",
       "egress_started": "Recording started",
       "egress_ended": "Recording ended"
+    }
+  },
+  "platform": {
+    "title": "Platform",
+    "back": "Back to the console",
+    "system": "System",
+    "connections": "Connections",
+    "projects": "Projects",
+    "noConnections": "No connections configured.",
+    "test": "Test connection",
+    "apiOk": "API reachable ({ms} ms)",
+    "apiFailed": "API unreachable",
+    "prometheus": {
+      "ok": "Prometheus reachable",
+      "unreachable": "Prometheus unreachable",
+      "not-configured": "Prometheus not configured"
+    },
+    "modes": {
+      "shared": "Shared",
+      "dedicated": "Dedicated"
+    },
+    "database": {
+      "ok": "Database OK",
+      "down": "Database down"
+    },
+    "migrations": {
+      "up-to-date": "Migrations up to date",
+      "pending": "Migrations pending"
+    },
+    "col": {
+      "name": "Name",
+      "mode": "Mode",
+      "status": "Status",
+      "lastWebhook": "Last webhook",
+      "projects": "Projects",
+      "actions": "Actions",
+      "slug": "Slug",
+      "prefix": "Room prefix",
+      "connection": "Connection"
     }
   }
 }

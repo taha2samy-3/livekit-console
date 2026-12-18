@@ -12,6 +12,7 @@ import { NoProjects, NotFound } from './features/shell/SystemPages';
 import { RoomsPage } from './features/rooms/RoomsPage';
 import { RoomPage } from './features/rooms/RoomPage';
 import { SessionsPage } from './features/history/SessionsPage';
+import { PlatformPage } from './features/platform/PlatformPage';
 import { OverviewPage } from './features/overview/OverviewPage';
 import { WhereIsPage } from './features/whereis/WhereIsPage';
 import { AuditPage } from './features/audit/AuditPage';
@@ -136,8 +137,15 @@ const auditRoute = createRoute({
   },
 });
 
+const platformRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/platform',
+  component: PlatformPage,
+});
+
 const routeTree = rootRoute.addChildren([
   indexRoute,
+  platformRoute,
   projectRoute.addChildren([
     projectIndexRoute,
     overviewRoute,

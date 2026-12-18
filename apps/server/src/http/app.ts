@@ -18,6 +18,7 @@ import type { RoomService } from '../services/rooms.js';
 import type { AuditLogService } from '../services/auditLog.js';
 import type { WhereIsService } from '../services/whereIs.js';
 import type { OverviewService } from '../services/overview.js';
+import type { PlatformService } from '../services/platform.js';
 import type { SessionService } from '../services/sessions.js';
 
 export type AppDeps = {
@@ -31,6 +32,7 @@ export type AppDeps = {
   auditLog: AuditLogService;
   whereIs: WhereIsService;
   overview: OverviewService;
+  platform: PlatformService;
   /** Browser login routes; omitted in tests that use Bearer tokens only. */
   auth?: AuthRouteDeps;
   events?: Omit<EventRouteDeps, 'registry'>;
@@ -135,6 +137,7 @@ export async function buildApp(d: AppDeps): Promise<FastifyInstance> {
     auditLog: d.auditLog,
     whereIs: d.whereIs,
     overview: d.overview,
+    platform: d.platform,
   });
   if (d.events) await eventRoutes(app, { ...d.events, registry: d.registry });
   return app;

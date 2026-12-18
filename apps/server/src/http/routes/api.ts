@@ -21,6 +21,7 @@ import type { RoomService } from '../../services/rooms.js';
 import type { AuditLogService } from '../../services/auditLog.js';
 import type { WhereIsService } from '../../services/whereIs.js';
 import type { OverviewService } from '../../services/overview.js';
+import type { PlatformService } from '../../services/platform.js';
 import type { SessionService } from '../../services/sessions.js';
 import { requireActor } from '../auth-plugin.js';
 
@@ -31,6 +32,7 @@ export type ApiDeps = {
   auditLog: AuditLogService;
   whereIs: WhereIsService;
   overview: OverviewService;
+  platform: PlatformService;
 };
 
 const projectParams = z.object({ project: projectSlugSchema });
@@ -112,6 +114,33 @@ export async function apiRoutes(app: FastifyInstance, d: ApiDeps) {
         .header('content-type', out.contentType)
         .header('content-disposition', `attachment; filename="${out.filename}"`)
         .send(out.body);
+    },
+  );
+
+  // ───── Platform (platform-admin only) ─────
+  app.get(
+    '/api/v1/platform/connections',
+    { config: { permission: 'platform:admin' } },
+    async (req) => ({
+      items: await d.platform.connections(requireActor(req)),
+    }),
+  );
+  app.get(
+    '/api/v1/platform/projects',
+    { config: { permission: 'platform:admin' } },
+    async (req) => ({
+      items: await d.platform.projects(requireActor(req)),
+    }),
+  );
+  app.get('/api/v1/platform/health', { config: { permission: 'platform:admin' } }, async (req) =>
+    d.platform.health(requireActor(req)),
+  );
+  app.post(
+    '/api/v1/platform/connections/:id/test',
+    { config: { permission: 'platform:admin' } },
+    async (req) => {
+      const { id } = z.object({ id: z.uuid() }).parse(req.params);
+      return d.platform.testConnection(requireActor(req), id);
     },
   );
 
