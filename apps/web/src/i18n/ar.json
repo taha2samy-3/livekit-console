@@ -15,7 +15,8 @@
     "sessions": "الجلسات",
     "whereis": "فين فلان؟",
     "admin": "الإدارة",
-    "audit": "سجل التدقيق"
+    "audit": "سجل التدقيق",
+    "overview": "نظرة عامة"
   },
   "top": {
     "project": "المشروع",
@@ -267,6 +268,43 @@
       "mcp": "MCP",
       "service": "خدمة",
       "system": "النظام"
+    }
+  },
+  "overview": {
+    "title": "نظرة عامة",
+    "liveRooms": "الغرف المباشرة",
+    "participants": "المشاركون",
+    "recording": "قيد التسجيل",
+    "sip": "غرف فيها SIP",
+    "agents": "غرف فيها وكلاء",
+    "trend": "المشاركون عبر الزمن",
+    "viewTable": "عرض كجدول",
+    "viewChart": "عرض كرسم",
+    "time": "الوقت",
+    "chartLabel": "المشاركون عبر الزمن، الذروة {max}",
+    "ranges": {
+      "1h": "ساعة",
+      "24h": "24 ساعة",
+      "7d": "7 أيام",
+      "30d": "30 يومًا"
+    },
+    "health": "الحالة",
+    "livekit": "LiveKit",
+    "nodes": "{count, plural, zero {لا nodes} one {node واحد} two {node اثنان} few {# nodes} many {# nodes} other {# nodes}}",
+    "reachable": "متاح",
+    "unreachable": "غير متاح",
+    "webhooks": "Webhooks",
+    "noWebhooks": "لا شيء بعد",
+    "recent": "آخر الأحداث",
+    "noRecent": "لا أحداث في آخر 7 أيام.",
+    "events": {
+      "room_started": "بدأت الغرفة",
+      "room_finished": "انتهت الغرفة",
+      "participant_joined": "انضم {who}",
+      "participant_left": "غادر {who}",
+      "participant_connection_aborted": "انقطع اتصال {who}",
+      "egress_started": "بدأ التسجيل",
+      "egress_ended": "انتهى التسجيل"
     }
   }
 }

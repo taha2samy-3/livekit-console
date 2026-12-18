@@ -15,6 +15,7 @@ import { EventsService } from './services/events.js';
 import { ProjectRegistry } from './services/projects.js';
 import { RoomService } from './services/rooms.js';
 import { AuditLogService } from './services/auditLog.js';
+import { OverviewService } from './services/overview.js';
 import { WhereIsService } from './services/whereIs.js';
 import { SessionService } from './services/sessions.js';
 import { startJobs } from './jobs/worker.js';
@@ -70,6 +71,7 @@ async function main() {
       history: new SessionService(db.app, audit),
       auditLog: new AuditLogService(db.app, audit),
       whereIs: new WhereIsService(db.app, roomService, audit),
+      overview: new OverviewService(db.app, roomService, audit),
       auth: { cfg, oidc, sessions, sealer, audit },
       events: {
         bus,

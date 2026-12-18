@@ -24,6 +24,7 @@ import { SessionService } from '../services/sessions.js';
 import { AuditLogService } from '../services/auditLog.js';
 import { RoomService } from '../services/rooms.js';
 import { WhereIsService } from '../services/whereIs.js';
+import { OverviewService } from '../services/overview.js';
 import type { ProjectContext } from '../services/projects.js';
 import { FakeLiveKit, silentLog } from '../test/fakes.js';
 import { startTestPg, type TestPg } from '../test/pg.js';
@@ -446,5 +447,49 @@ describe('where is (P1-14)', () => {
     // "maria" also exists in sales, which this project must never see
     const both = await svc.search(viewer, ctx, 'maria');
     expect(both.today.map((r) => r.identity)).toEqual(['maria']);
+  });
+});
+
+describe('overview (P1-15)', () => {
+  const viewer = actorFromClaims(
+    {
+      sub: 'u-over',
+      name: 'Over',
+      groups: ['/projects/support'],
+      resource_access: { 'livekit-console': { roles: ['viewer'] } },
+    },
+    { via: 'web', roleClientId: 'livekit-console' },
+  );
+
+  it('counts concurrent participants per bucket and never includes other projects', async () => {
+    const ctx = await registry.resolveForActor(systemActor('test'), 'support');
+    const sessionId = '0193f002-0000-7000-8000-0000000000d1';
+    const q = pg.dbs.systemPool;
+    await q.query(
+      `INSERT INTO room_sessions (id, project_id, connection_id, room_sid, room_name, started_at)
+       VALUES ($1, $2, $3, 'RM_over', 'support--over', now() - interval '30 minutes')`,
+      [sessionId, support, CONN_ID],
+    );
+    // two support participants still connected, one sales participant that must not count
+    for (const [i, proj] of [support, support, sales].entries()) {
+      await q.query(
+        `INSERT INTO participant_sessions (id, project_id, room_session_id, participant_sid, identity, kind, joined_at)
+         VALUES ($1, $2, $3, $4, $5, 'standard', now() - interval '20 minutes')`,
+        [`0193f003-0000-7000-8000-0000000000e${i}`, proj, sessionId, `PA_o${i}`, `over-${i}`],
+      );
+    }
+    const rooms = new RoomService({
+      livekit: new FakeLiveKit(),
+      audit: new AuditWriter(pg.dbs.system, silentLog),
+    });
+    const svc = new OverviewService(pg.dbs.app, rooms, new AuditWriter(pg.dbs.system, silentLog));
+    const s = await svc.series(viewer, ctx, '1h');
+    expect(s.points.length).toBeGreaterThan(30);
+    expect(Math.max(...s.points.map((x) => x.participants))).toBe(2);
+    expect(s.points[0]?.participants).toBe(0);
+    const o = await svc.get(viewer, ctx);
+    expect(o.health.livekit).toBe('ok');
+    expect(o.health.nodes).toBeNull();
+    expect(o.kpis.roomsWithSip).toBeGreaterThanOrEqual(0);
   });
 });

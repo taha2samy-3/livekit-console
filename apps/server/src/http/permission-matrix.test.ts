@@ -9,6 +9,7 @@ import { ROLES, roleHasPermission, type Permission, type Role } from '@lkc/share
 import { buildApp } from './app.js';
 import { RoomService } from '../services/rooms.js';
 import { AuditLogService } from '../services/auditLog.js';
+import { OverviewService } from '../services/overview.js';
 import { WhereIsService } from '../services/whereIs.js';
 import { SessionService } from '../services/sessions.js';
 import {
@@ -67,6 +68,7 @@ beforeAll(async () => {
     history: new SessionService(fakeSessionDb(), audit),
     auditLog: new AuditLogService(fakeSessionDb(), audit),
     whereIs: new WhereIsService(fakeSessionDb(), roomSvc, audit),
+    overview: new OverviewService(fakeSessionDb(), roomSvc, audit),
     rateLimitPerMinute: 100_000,
   });
   await app.ready();
@@ -80,6 +82,8 @@ const ROUTE_TABLE: RouteInfo[] = [
   { method: 'GET', url: '/api/v1/projects/:project/sessions', permission: 'rooms:read' },
   { method: 'GET', url: '/api/v1/projects/:project/sessions/:id', permission: 'rooms:read' },
   { method: 'GET', url: '/api/v1/projects/:project/sessions/:id/export', permission: 'rooms:read' },
+  { method: 'GET', url: '/api/v1/projects/:project/overview', permission: 'rooms:read' },
+  { method: 'GET', url: '/api/v1/projects/:project/overview/series', permission: 'rooms:read' },
   { method: 'GET', url: '/api/v1/projects/:project/whereis', permission: 'rooms:read' },
   { method: 'GET', url: '/api/v1/projects/:project/audit', permission: 'audit:read' },
   { method: 'GET', url: '/api/v1/projects/:project/audit/export', permission: 'audit:read' },
@@ -140,6 +144,11 @@ describe('route inventory', () => {
       rooms: new RoomService({ livekit: new FakeLiveKit(), audit: new MemoryAudit() }),
       history: new SessionService(fakeSessionDb(), new MemoryAudit()),
       auditLog: new AuditLogService(fakeSessionDb(), new MemoryAudit()),
+      overview: new OverviewService(
+        fakeSessionDb(),
+        new RoomService({ livekit: new FakeLiveKit(), audit: new MemoryAudit() }),
+        new MemoryAudit(),
+      ),
       whereIs: new WhereIsService(
         fakeSessionDb(),
         new RoomService({ livekit: new FakeLiveKit(), audit: new MemoryAudit() }),

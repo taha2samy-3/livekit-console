@@ -146,6 +146,11 @@ export function fakeSessionDb(): never {
     has_agent: true,
     aborted: '0',
     // participant_sessions columns (where-is) and audit_log columns, so one fake serves all services
+    // overview (recent events, series)
+    received_at: new Date('2026-01-01T12:00:00Z'),
+    event: 'room_started',
+    t: new Date('2026-01-01T12:00:00Z'),
+    n: '2',
     identity: 'u1',
     name: 'U',
     joined_at: new Date('2026-01-01T12:00:00Z'),

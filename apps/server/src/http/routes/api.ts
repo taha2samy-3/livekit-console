@@ -8,6 +8,7 @@ import {
   muteTrackSchema,
   projectSlugSchema,
   roomNameSchema,
+  seriesQuerySchema,
   sessionsQuerySchema,
   whereIsQuerySchema,
   trackSidSchema,
@@ -19,6 +20,7 @@ import type { ProjectRegistry } from '../../services/projects.js';
 import type { RoomService } from '../../services/rooms.js';
 import type { AuditLogService } from '../../services/auditLog.js';
 import type { WhereIsService } from '../../services/whereIs.js';
+import type { OverviewService } from '../../services/overview.js';
 import type { SessionService } from '../../services/sessions.js';
 import { requireActor } from '../auth-plugin.js';
 
@@ -28,6 +30,7 @@ export type ApiDeps = {
   history: SessionService;
   auditLog: AuditLogService;
   whereIs: WhereIsService;
+  overview: OverviewService;
 };
 
 const projectParams = z.object({ project: projectSlugSchema });
@@ -109,6 +112,25 @@ export async function apiRoutes(app: FastifyInstance, d: ApiDeps) {
         .header('content-type', out.contentType)
         .header('content-disposition', `attachment; filename="${out.filename}"`)
         .send(out.body);
+    },
+  );
+
+  // ───── Overview ─────
+  app.get(
+    '/api/v1/projects/:project/overview',
+    { config: { permission: 'rooms:read' } },
+    async (req) => {
+      const { actor, project } = await ctx(req, projectParams);
+      return d.overview.get(actor, project);
+    },
+  );
+
+  app.get(
+    '/api/v1/projects/:project/overview/series',
+    { config: { permission: 'rooms:read' } },
+    async (req) => {
+      const { actor, project } = await ctx(req, projectParams);
+      return d.overview.series(actor, project, seriesQuerySchema.parse(req.query).range);
     },
   );
 

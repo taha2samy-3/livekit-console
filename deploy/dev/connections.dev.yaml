@@ -7,7 +7,7 @@ connections:
     apiKey: devkey
     apiSecretRef: LK_DEV_API_SECRET
     mode: shared
-    prometheusUrl: http://127.0.0.1:6789
+    prometheusUrl: http://127.0.0.1:59090
 projects:
   - slug: support
     name: Support

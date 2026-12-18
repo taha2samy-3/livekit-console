@@ -15,7 +15,8 @@
     "sessions": "Sessions",
     "whereis": "Where is…",
     "admin": "Admin",
-    "audit": "Audit log"
+    "audit": "Audit log",
+    "overview": "Overview"
   },
   "top": {
     "project": "Project",
@@ -267,6 +268,43 @@
       "mcp": "MCP",
       "service": "service",
       "system": "system"
+    }
+  },
+  "overview": {
+    "title": "Overview",
+    "liveRooms": "Live rooms",
+    "participants": "Participants",
+    "recording": "Recording",
+    "sip": "Rooms with SIP",
+    "agents": "Rooms with agents",
+    "trend": "Participants over time",
+    "viewTable": "View as table",
+    "viewChart": "View as chart",
+    "time": "Time",
+    "chartLabel": "Participants over time, peak {max}",
+    "ranges": {
+      "1h": "1h",
+      "24h": "24h",
+      "7d": "7d",
+      "30d": "30d"
+    },
+    "health": "Health",
+    "livekit": "LiveKit",
+    "nodes": "{count, plural, one {# node} other {# nodes}}",
+    "reachable": "Reachable",
+    "unreachable": "Unreachable",
+    "webhooks": "Webhooks",
+    "noWebhooks": "None yet",
+    "recent": "Recent events",
+    "noRecent": "No events in the last 7 days.",
+    "events": {
+      "room_started": "Room started",
+      "room_finished": "Room finished",
+      "participant_joined": "{who} joined",
+      "participant_left": "{who} left",
+      "participant_connection_aborted": "{who} connection aborted",
+      "egress_started": "Recording started",
+      "egress_ended": "Recording ended"
     }
   }
 }
