@@ -780,7 +780,7 @@ describe('media services against Postgres (P2 M1)', () => {
       ),
       {},
     );
-    const [rec] = await recordings.list(admin, ctx, { limit: 10 });
+    const [rec] = await recordings.list(admin, ctx, { room: 'r1', limit: 10 });
     expect(rec).toMatchObject({
       room: 'r1',
       objectKey: filepath,
@@ -804,8 +804,11 @@ describe('media services against Postgres (P2 M1)', () => {
     });
     await recordings.setLegalHold(admin, ctx, rec!.id, false);
     await recordings.remove(admin, ctx, rec!.id);
-    expect(await recordings.list(admin, ctx, { limit: 10 })).toEqual([]);
-    await storage.remove(admin, ctx, t.id);
+    expect((await recordings.list(admin, ctx, { limit: 10 })).map((r) => r.id)).not.toContain(
+      rec!.id,
+    );
+    // The deleted recording stays as history, so the target stays too.
+    await expect(storage.remove(admin, ctx, t.id)).rejects.toMatchObject({ kind: 'conflict' });
   });
 
   it('keeps ingress per project and never stores the stream key', async () => {

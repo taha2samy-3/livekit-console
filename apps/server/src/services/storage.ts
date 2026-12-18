@@ -10,7 +10,7 @@ import { scoped, type Db } from '../db/client.js';
 import type { ObjectStore, StorageTarget } from '../storage/s3.js';
 import type { AuditWriter } from './audit.js';
 import { assertPermission, audited } from './authz.js';
-import { notFound, ServiceError } from './errors.js';
+import { isDuplicate, notFound, ServiceError } from './errors.js';
 import type { ProjectContext } from './projects.js';
 
 type Row = {
@@ -111,7 +111,7 @@ export class StorageService {
           );
           return dto(res.rows[0]!);
         } catch (err) {
-          if ((err as { code?: string }).code === '23505' || /duplicate key/.test(String(err)))
+          if (isDuplicate(err))
             throw new ServiceError(
               'conflict',
               'Conflict',
@@ -141,11 +141,15 @@ export class StorageService {
       async () => {
         const used = await scoped(this.db, this.scope(actor, p), (tx) =>
           tx.execute<{ n: string }>(
-            sql`SELECT count(*) AS n FROM recordings WHERE storage_target_id = ${id}::uuid AND deleted_at IS NULL`,
+            sql`SELECT count(*) AS n FROM recordings WHERE storage_target_id = ${id}::uuid`,
           ),
         );
         if (Number(used.rows[0]?.n ?? 0) > 0)
-          throw new ServiceError('conflict', 'Conflict', 'Recordings still use this target');
+          throw new ServiceError(
+            'conflict',
+            'Conflict',
+            'Recordings (including deleted ones kept for history) still reference this target',
+          );
         await scoped(this.db, this.scope(actor, p), (tx) =>
           tx.execute(
             sql`DELETE FROM storage_targets WHERE project_id = ${p.id} AND id = ${id}::uuid`,

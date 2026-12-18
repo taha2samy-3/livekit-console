@@ -28,7 +28,7 @@ import type { LiveKitAdapter } from '../livekit/adapter.js';
 import { objectKey, type ObjectStore } from '../storage/s3.js';
 import type { AuditWriter } from './audit.js';
 import { assertPermission, audited } from './authz.js';
-import { notFound, ServiceError } from './errors.js';
+import { isDuplicate, notFound, ServiceError } from './errors.js';
 import type { ProjectContext } from './projects.js';
 import { fromLiveKitRoom, toLiveKitRoom } from './roomScope.js';
 import { toTarget, type StorageService } from './storage.js';
@@ -403,7 +403,7 @@ export class EgressService {
           );
           return presetDto(res.rows[0]!);
         } catch (err) {
-          if (/duplicate key/.test(String(err)))
+          if (isDuplicate(err))
             throw new ServiceError('conflict', 'Conflict', 'A preset with this name exists');
           throw err;
         }
