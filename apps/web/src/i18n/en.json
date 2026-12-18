@@ -10,7 +10,9 @@
     "roomsCount": "{count, plural, one {# live room} other {# live rooms}}",
     "collapse": "Collapse sidebar",
     "expand": "Expand sidebar",
-    "openMenu": "Open menu"
+    "openMenu": "Open menu",
+    "history": "History",
+    "sessions": "Sessions"
   },
   "top": {
     "project": "Project",
@@ -54,7 +56,9 @@
     "requestId": "Request ID: {id}",
     "actions": "Actions",
     "unknownError": "Something went wrong.",
-    "dismiss": "Dismiss"
+    "dismiss": "Dismiss",
+    "loadMore": "Load more",
+    "dot": " · "
   },
   "time": {
     "never": "—"
@@ -163,5 +167,59 @@
     "removeBody": "They will be disconnected now. They can rejoin only with a valid token.",
     "removed": "{name} was removed.",
     "identity": "Identity"
+  },
+  "history": {
+    "title": "Sessions",
+    "back": "Sessions",
+    "range": "Time range",
+    "room": "Room",
+    "participant": "Participant",
+    "has": "Has",
+    "hasAny": "Any",
+    "ranges": {
+      "24h": "Last 24 hours",
+      "7d": "Last 7 days",
+      "30d": "Last 30 days",
+      "all": "All time"
+    },
+    "flags": {
+      "recording": "Recording",
+      "sip": "SIP",
+      "agent": "Agent"
+    },
+    "col": {
+      "room": "Room",
+      "started": "Started",
+      "duration": "Duration",
+      "peak": "Peak",
+      "flags": "Details"
+    },
+    "ongoing": "Ongoing",
+    "aborted": "{count, plural, one {# aborted} other {# aborted}}",
+    "emptyTitle": "No sessions found",
+    "emptyBody": "Sessions appear here after a room has started. Try a wider time range.",
+    "notFound": "This session doesn't exist.",
+    "peakN": "peak {count}",
+    "export": "Export {format}",
+    "participantsTitle": "Participants",
+    "noParticipants": "No participants joined.",
+    "timelineTitle": "Timeline",
+    "bars": "Participant presence over time",
+    "kinds": {
+      "standard": "Participant",
+      "agent": "Agent",
+      "sip": "SIP",
+      "ingress": "Ingress",
+      "egress": "Egress"
+    },
+    "events": {
+      "room.started": "Room started",
+      "room.finished": "Room finished",
+      "participant.joined": "{who} joined",
+      "participant.left": "{who} left",
+      "participant.aborted": "{who} connection aborted",
+      "track.published": "{who} published {source}",
+      "track.unpublished": "{who} unpublished {source}"
+    }
   }
 }

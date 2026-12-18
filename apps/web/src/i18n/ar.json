@@ -10,7 +10,9 @@
     "roomsCount": "{count, plural, zero {لا غرف مباشرة} one {غرفة مباشرة واحدة} two {غرفتان مباشرتان} few {# غرف مباشرة} many {# غرفة مباشرة} other {# غرفة مباشرة}}",
     "collapse": "طيّ القائمة الجانبية",
     "expand": "فتح القائمة الجانبية",
-    "openMenu": "فتح القائمة"
+    "openMenu": "فتح القائمة",
+    "history": "السجل",
+    "sessions": "الجلسات"
   },
   "top": {
     "project": "المشروع",
@@ -54,7 +56,9 @@
     "requestId": "رقم الطلب: {id}",
     "actions": "الأفعال",
     "unknownError": "حصلت مشكلة.",
-    "dismiss": "إخفاء"
+    "dismiss": "إخفاء",
+    "loadMore": "عرض المزيد",
+    "dot": " · "
   },
   "time": {
     "never": "—"
@@ -163,5 +167,59 @@
     "removeBody": "هيتفصل دلوقتي، ومش هيقدر يرجع غير بـ token صالح.",
     "removed": "{name} اتطرد.",
     "identity": "Identity"
+  },
+  "history": {
+    "title": "الجلسات",
+    "back": "الجلسات",
+    "range": "الفترة الزمنية",
+    "room": "الغرفة",
+    "participant": "المشارك",
+    "has": "يحتوي على",
+    "hasAny": "أي شيء",
+    "ranges": {
+      "24h": "آخر 24 ساعة",
+      "7d": "آخر 7 أيام",
+      "30d": "آخر 30 يومًا",
+      "all": "كل الفترات"
+    },
+    "flags": {
+      "recording": "تسجيل",
+      "sip": "SIP",
+      "agent": "وكيل"
+    },
+    "col": {
+      "room": "الغرفة",
+      "started": "البداية",
+      "duration": "المدة",
+      "peak": "الذروة",
+      "flags": "تفاصيل"
+    },
+    "ongoing": "جارية",
+    "aborted": "{count, plural, zero {لا انقطاع} one {انقطاع واحد} two {انقطاعان} few {# انقطاعات} many {# انقطاعًا} other {# انقطاع}}",
+    "emptyTitle": "لا توجد جلسات",
+    "emptyBody": "تظهر الجلسات هنا بعد بدء أي غرفة. جرّب فترة زمنية أوسع.",
+    "notFound": "هذه الجلسة غير موجودة.",
+    "peakN": "الذروة {count}",
+    "export": "تصدير {format}",
+    "participantsTitle": "المشاركون",
+    "noParticipants": "لم ينضم أي مشارك.",
+    "timelineTitle": "الخط الزمني",
+    "bars": "تواجد المشاركين عبر الزمن",
+    "kinds": {
+      "standard": "مشارك",
+      "agent": "وكيل",
+      "sip": "SIP",
+      "ingress": "Ingress",
+      "egress": "Egress"
+    },
+    "events": {
+      "room.started": "بدأت الغرفة",
+      "room.finished": "انتهت الغرفة",
+      "participant.joined": "انضم {who}",
+      "participant.left": "غادر {who}",
+      "participant.aborted": "انقطع اتصال {who}",
+      "track.published": "نشر {who} المصدر {source}",
+      "track.unpublished": "أوقف {who} نشر {source}"
+    }
   }
 }

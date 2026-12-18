@@ -9,6 +9,7 @@ import {
   ChevronDown,
   Contrast,
   Languages,
+  History,
   LayoutGrid,
   LogOut,
   Menu,
@@ -29,7 +30,7 @@ import { ConfirmDialog } from '../../components/ui/Dialog';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 
 type NavItem = {
-  to: '/p/$project/rooms';
+  to: '/p/$project/rooms' | '/p/$project/sessions';
   labelKey: string;
   icon: LucideIcon;
   permission: Permission;
@@ -44,6 +45,17 @@ const NAV: Array<{ groupKey: string; items: NavItem[] }> = [
         to: '/p/$project/rooms',
         labelKey: 'nav.rooms',
         icon: LayoutGrid,
+        permission: 'rooms:read',
+      },
+    ],
+  },
+  {
+    groupKey: 'nav.history',
+    items: [
+      {
+        to: '/p/$project/sessions',
+        labelKey: 'nav.sessions',
+        icon: History,
         permission: 'rooms:read',
       },
     ],
