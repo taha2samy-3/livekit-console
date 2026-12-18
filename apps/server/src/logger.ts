@@ -1,4 +1,5 @@
 import { pino, type Logger } from 'pino';
+import { traceFields } from './telemetry/index.js';
 
 /** S13: never log secrets or tokens. Anything matching these paths is replaced with [redacted]. */
 export const REDACT_PATHS = [
@@ -24,6 +25,7 @@ export function createLogger(level: string, pretty = false): Logger {
     level,
     redact: { paths: REDACT_PATHS, censor: '[redacted]' },
     base: { service: 'livekit-console' },
+    mixin: traceFields,
     ...(pretty ? { transport: { target: 'pino-pretty', options: { singleLine: true } } } : {}),
   });
 }

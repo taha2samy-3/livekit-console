@@ -1,3 +1,4 @@
+import { instruments, withSpan } from '../telemetry/index.js';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { RoomServiceClient, ServerError, WebhookReceiver } from 'livekit-server-sdk';
@@ -87,10 +88,18 @@ export class LiveKitAdapter {
 
   /** Wraps an SDK call so callers only ever see ServiceError. */
   async call<T>(fn: () => Promise<T>): Promise<T> {
+    const started = performance.now();
+    let outcome = 'ok';
     try {
-      return await fn();
+      return await withSpan('livekit.api', { 'rpc.system': 'livekit' }, fn);
     } catch (err) {
-      throw normalizeLiveKitError(err);
+      const normalized = normalizeLiveKitError(err);
+      outcome = normalized.kind;
+      throw normalized;
+    } finally {
+      const attrs = { outcome };
+      instruments.lkCalls.add(1, attrs);
+      instruments.lkDuration.record((performance.now() - started) / 1000, attrs);
     }
   }
 }

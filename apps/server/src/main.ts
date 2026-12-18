@@ -18,6 +18,7 @@ import { AuditLogService } from './services/auditLog.js';
 import { OverviewService } from './services/overview.js';
 import { WhereIsService } from './services/whereIs.js';
 import { SessionService } from './services/sessions.js';
+import { startTelemetry } from './telemetry/index.js';
 import { startJobs } from './jobs/worker.js';
 
 /** One image, three roles (doc/11 §4.1): ROLE=api | jobs | migrate (or `main.js migrate`). */
@@ -50,7 +51,12 @@ async function main() {
     await applyBootstrap(db.system, await loadBootstrapFile(cfg.CONNECTIONS_BOOTSTRAP), log);
   }
 
-  const shutdown: Array<() => Promise<void>> = [() => db.close()];
+  const stopTelemetry = await startTelemetry(
+    cfg,
+    process.env['npm_package_version'] ?? '0.0.0',
+    role,
+  );
+  const shutdown: Array<() => Promise<void>> = [() => db.close(), stopTelemetry];
 
   if (role === 'jobs') {
     const stop = await startJobs({ cfg, log, db, registry, livekit, audit, sessions });

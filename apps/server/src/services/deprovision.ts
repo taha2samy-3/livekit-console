@@ -1,4 +1,5 @@
 import type pg from 'pg';
+import { instruments } from '../telemetry/index.js';
 import type { Logger } from 'pino';
 import type { KeycloakAdmin } from '../auth/keycloakAdmin.js';
 import { deprovisionedUsers } from '../auth/keycloakAdmin.js';
@@ -65,6 +66,7 @@ export class Deprovisioner {
               livekit.rooms(conn).removeParticipant(room.name, person.identity),
             );
             removed.push(short);
+            instruments.deprovisionRemoved.add(1, { source });
             await audit.write({
               actor,
               projectId: project?.id ?? null,

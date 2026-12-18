@@ -19,6 +19,7 @@ const envSchema = z.object({
   OIDC_CLIENT_SECRET: z.string().min(1),
   OIDC_API_AUDIENCE: z.string().default('livekit-console-api'),
 
+  OTEL_EXPORTER_OTLP_ENDPOINT: z.url().optional(),
   KEYCLOAK_ADMIN_URL: z.url().optional(),
   KEYCLOAK_REALM: z.string().optional(),
   KEYCLOAK_ADMIN_CLIENT_ID: z.string().optional(),
