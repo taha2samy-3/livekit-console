@@ -26,6 +26,7 @@ test('6. history and timeline after the room ends', async ({ page, context }) =>
     .poll(
       async () => {
         await page.reload();
+        await expect(page.getByText('hist-bot').first()).toBeVisible(); // timeline has rendered
         return page.getByText('Room finished').count();
       },
       { timeout: 60_000, intervals: [3_000] },
