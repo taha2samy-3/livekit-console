@@ -1,0 +1,17 @@
+# Dev LiveKit server. Webhooks go to the Console on the host (connection id from connections.dev.yaml).
+port: 7880
+bind_addresses: ['127.0.0.1']
+rtc:
+  tcp_port: 7881
+  udp_port: 7882
+  use_external_ip: false
+  node_ip: 127.0.0.1
+keys:
+  devkey: devsecret-devsecret-devsecret-devsecret
+webhook:
+  api_key: devkey
+  urls:
+    - http://127.0.0.1:3000/webhooks/livekit/0193f000-0000-7000-8000-000000000001
+prometheus_port: 6789
+logging:
+  level: info

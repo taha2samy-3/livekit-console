@@ -1,0 +1,77 @@
+# Local dev stack for the LiveKit Console (doc/11 §7, task P1-02).
+# Start: `pnpm stack:up` (or `mise run up`). Host ports avoid the usual defaults on purpose.
+name: livekit-console-dev
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: console
+    ports: ['127.0.0.1:55432:5432']
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+      - ./postgres/init-roles.sql:/docker-entrypoint-initdb.d/10-init-roles.sql:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U postgres -d console']
+      interval: 3s
+      retries: 20
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.3
+    command: ['start-dev', '--import-realm', '--http-port=8080', '--health-enabled=true']
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+      KC_HOSTNAME: http://localhost:58080
+      JAVA_OPTS_KC_HEAP: '-XX:MaxRAMPercentage=50 -Xms128m -Xmx512m'
+    ports: ['127.0.0.1:58080:8080']
+    extra_hosts: ['host.docker.internal:host-gateway']
+    volumes:
+      - ./keycloak-realm.json:/opt/keycloak/data/import/livekit-dev-realm.json:ro
+    healthcheck:
+      test:
+        [
+          'CMD-SHELL',
+          "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q UP <&3",
+        ]
+      interval: 5s
+      retries: 60
+
+  livekit:
+    image: livekit/livekit-server:v1.14.1
+    command: ['--config', '/etc/livekit.yaml']
+    # Host networking keeps WebRTC simple on Linux and lets webhooks reach the server on 127.0.0.1:3000.
+    network_mode: host
+    volumes:
+      - ./livekit.yaml:/etc/livekit.yaml:ro
+
+  # S3-compatible storage for recordings (Phase 2). MinIO stopped publishing public images,
+  # so dev uses SeaweedFS' S3 gateway. Start with `--profile storage`. See doc/CHANGELOG.md.
+  s3:
+    profiles: [storage]
+    image: chrislusf/seaweedfs:4.58
+    command: ['server', '-dir=/data', '-s3', '-s3.port=8333', '-s3.config=/etc/seaweedfs/s3.json']
+    ports: ['127.0.0.1:59000:8333']
+    volumes:
+      - s3_data:/data
+      - ./s3.json:/etc/seaweedfs/s3.json:ro
+
+  # Optional: `docker compose --profile otel up -d` (P1-18 self-telemetry).
+  otel-collector:
+    profiles: [otel]
+    image: otel/opentelemetry-collector-contrib:0.167.0
+    command: ['--config=/etc/otelcol/config.yaml']
+    volumes: ['./otel-collector.yaml:/etc/otelcol/config.yaml:ro']
+    ports: ['127.0.0.1:4317:4317', '127.0.0.1:4318:4318']
+    depends_on: [jaeger]
+
+  jaeger:
+    profiles: [otel]
+    image: jaegertracing/jaeger:2.23.0
+    ports: ['127.0.0.1:16686:16686']
+
+volumes:
+  pg_data:
+  s3_data:

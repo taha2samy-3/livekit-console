@@ -1,0 +1,17 @@
+# CONNECTIONS_BOOTSTRAP for local dev (P1-06). Secrets are never stored here:
+# api_secret_ref names an env var (or a file under SECRETS_DIR) holding the secret.
+connections:
+  - id: 0193f000-0000-7000-8000-000000000001
+    name: dev-cluster
+    url: http://127.0.0.1:7880
+    apiKey: devkey
+    apiSecretRef: LK_DEV_API_SECRET
+    mode: shared
+    prometheusUrl: http://127.0.0.1:6789
+projects:
+  - slug: support
+    name: Support
+    connection: dev-cluster
+  - slug: sales
+    name: Sales
+    connection: dev-cluster

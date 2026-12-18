@@ -1,0 +1,350 @@
+{
+  "realm": "livekit-dev",
+  "enabled": true,
+  "displayName": "LiveKit Console (dev)",
+  "accessTokenLifespan": 300,
+  "ssoSessionIdleTimeout": 1800,
+  "ssoSessionMaxLifespan": 43200,
+  "eventsEnabled": true,
+  "adminEventsEnabled": true,
+  "adminEventsDetailsEnabled": true,
+  "eventsListeners": ["jboss-logging"],
+  "roles": {
+    "client": {
+      "livekit-console": [
+        {
+          "name": "viewer",
+          "clientRole": true
+        },
+        {
+          "name": "operator",
+          "clientRole": true
+        },
+        {
+          "name": "developer",
+          "clientRole": true
+        },
+        {
+          "name": "builder",
+          "clientRole": true
+        },
+        {
+          "name": "admin",
+          "clientRole": true
+        },
+        {
+          "name": "platform-admin",
+          "clientRole": true
+        }
+      ]
+    }
+  },
+  "groups": [
+    {
+      "name": "projects",
+      "path": "/projects",
+      "subGroups": [
+        {
+          "name": "support",
+          "path": "/projects/support"
+        },
+        {
+          "name": "sales",
+          "path": "/projects/sales"
+        }
+      ]
+    },
+    {
+      "name": "teams",
+      "path": "/teams",
+      "subGroups": [
+        {
+          "name": "viewers",
+          "path": "/teams/viewers",
+          "clientRoles": {
+            "livekit-console": ["viewer"]
+          }
+        },
+        {
+          "name": "operators",
+          "path": "/teams/operators",
+          "clientRoles": {
+            "livekit-console": ["operator"]
+          }
+        },
+        {
+          "name": "developers",
+          "path": "/teams/developers",
+          "clientRoles": {
+            "livekit-console": ["developer"]
+          }
+        },
+        {
+          "name": "builders",
+          "path": "/teams/builders",
+          "clientRoles": {
+            "livekit-console": ["builder"]
+          }
+        },
+        {
+          "name": "admins",
+          "path": "/teams/admins",
+          "clientRoles": {
+            "livekit-console": ["admin"]
+          }
+        },
+        {
+          "name": "platform-admins",
+          "path": "/teams/platform-admins",
+          "clientRoles": {
+            "livekit-console": ["platform-admin"]
+          }
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "viewer",
+      "id": "0193f001-0000-7000-8000-000000000001",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "viewer@example.test",
+      "firstName": "Viewer",
+      "lastName": "Dev",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "dev",
+          "temporary": false
+        }
+      ],
+      "groups": ["/teams/viewers", "/projects/support"]
+    },
+    {
+      "username": "operator",
+      "id": "0193f001-0000-7000-8000-000000000002",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "operator@example.test",
+      "firstName": "Operator",
+      "lastName": "Dev",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "dev",
+          "temporary": false
+        }
+      ],
+      "groups": ["/teams/operators", "/projects/support"]
+    },
+    {
+      "username": "developer",
+      "id": "0193f001-0000-7000-8000-000000000003",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "developer@example.test",
+      "firstName": "Developer",
+      "lastName": "Dev",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "dev",
+          "temporary": false
+        }
+      ],
+      "groups": ["/teams/developers", "/projects/support"]
+    },
+    {
+      "username": "builder",
+      "id": "0193f001-0000-7000-8000-000000000004",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "builder@example.test",
+      "firstName": "Builder",
+      "lastName": "Dev",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "dev",
+          "temporary": false
+        }
+      ],
+      "groups": ["/teams/builders", "/projects/support"]
+    },
+    {
+      "username": "admin",
+      "id": "0193f001-0000-7000-8000-000000000005",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "admin@example.test",
+      "firstName": "Admin",
+      "lastName": "Dev",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "dev",
+          "temporary": false
+        }
+      ],
+      "groups": ["/teams/admins", "/projects/support"]
+    },
+    {
+      "username": "platform",
+      "id": "0193f001-0000-7000-8000-000000000006",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "platform@example.test",
+      "firstName": "Platform",
+      "lastName": "Dev",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "dev",
+          "temporary": false
+        }
+      ],
+      "groups": ["/teams/platform-admins"]
+    },
+    {
+      "username": "sales-operator",
+      "id": "0193f001-0000-7000-8000-000000000007",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "sales-operator@example.test",
+      "firstName": "Sales Operator",
+      "lastName": "Dev",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "dev",
+          "temporary": false
+        }
+      ],
+      "groups": ["/teams/operators", "/projects/sales"]
+    },
+    {
+      "username": "service-account-livekit-console-admin",
+      "enabled": true,
+      "serviceAccountClientId": "livekit-console-admin",
+      "clientRoles": {
+        "realm-management": ["view-users", "view-events"]
+      }
+    }
+  ],
+  "clients": [
+    {
+      "clientId": "livekit-console",
+      "name": "LiveKit Console",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "dev-console-secret",
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "implicitFlowEnabled": false,
+      "serviceAccountsEnabled": false,
+      "frontchannelLogout": false,
+      "redirectUris": ["http://localhost:5173/auth/callback"],
+      "webOrigins": ["http://localhost:5173"],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:5173/",
+        "backchannel.logout.url": "http://host.docker.internal:3000/auth/backchannel-logout",
+        "backchannel.logout.session.required": "true",
+        "backchannel.logout.revoke.offline.tokens": "false"
+      },
+      "protocolMappers": [
+        {
+          "name": "groups",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-group-membership-mapper",
+          "config": {
+            "full.path": "true",
+            "claim.name": "groups",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true",
+            "introspection.token.claim": "true"
+          }
+        },
+        {
+          "name": "audience-livekit-console-api",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "livekit-console-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "livekit-console-mcp",
+      "name": "LiveKit Console MCP",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "implicitFlowEnabled": false,
+      "redirectUris": ["http://localhost:*", "http://127.0.0.1:*"],
+      "attributes": {
+        "pkce.code.challenge.method": "S256"
+      },
+      "protocolMappers": [
+        {
+          "name": "groups",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-group-membership-mapper",
+          "config": {
+            "full.path": "true",
+            "claim.name": "groups",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true",
+            "introspection.token.claim": "true"
+          }
+        },
+        {
+          "name": "audience-livekit-console-api",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "livekit-console-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        },
+        {
+          "name": "console-roles",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-client-role-mapper",
+          "config": {
+            "usermodel.clientRoleMapping.clientId": "livekit-console",
+            "claim.name": "resource_access.livekit-console.roles",
+            "multivalued": "true",
+            "access.token.claim": "true",
+            "id.token.claim": "true",
+            "jsonType.label": "String"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "livekit-console-admin",
+      "name": "Console deprovisioning (Keycloak admin API)",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "secret": "dev-admin-secret",
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true
+    }
+  ]
+}
