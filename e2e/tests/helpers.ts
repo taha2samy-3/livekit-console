@@ -52,8 +52,12 @@ export function startBot(fullRoom: string, identity: string): Bot {
       '--publish-demo',
       fullRoom,
     ],
-    { stdio: 'ignore' },
+    { stdio: ['ignore', 'pipe', 'pipe'] },
   );
+  // Bot output goes to the test log: when a room never appears, this says why.
+  child.stdout?.on('data', (d: Buffer) => console.log(`[bot ${identity}] ${d.toString().trim()}`));
+  child.stderr?.on('data', (d: Buffer) => console.log(`[bot ${identity}] ${d.toString().trim()}`));
+  child.on('exit', (code) => console.log(`[bot ${identity}] exited with ${code}`));
   return {
     stop: () => {
       try {

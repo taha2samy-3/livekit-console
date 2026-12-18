@@ -48,6 +48,9 @@ export async function loadBootstrapFile(file: string): Promise<Bootstrap> {
  */
 export async function applyBootstrap(db: Db, data: Bootstrap, log?: Logger): Promise<void> {
   await db.transaction(async (tx) => {
+    // API and jobs (and every replica) start at the same time: serialise the upsert, otherwise the
+    // second one fails on the primary key of the fixed connection id.
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext('console_bootstrap'))`);
     const ids = new Map<string, { id: string; mode: 'shared' | 'dedicated' }>();
     for (const c of data.connections) {
       const values = {
