@@ -230,6 +230,8 @@ describe('sessions history (P1-13)', () => {
     },
     { via: 'web', roleClientId: 'livekit-console' },
   );
+  // Other suites share this DB; only look at the window holding this suite's own rows.
+  const win = { from: at(-1), to: at(35) };
   let svc: SessionService;
   let ctx: ProjectContext;
   let salesCtx: ProjectContext;
@@ -276,27 +278,27 @@ describe('sessions history (P1-13)', () => {
   });
 
   it('lists newest first with keyset pagination and project isolation', async () => {
-    const first = await svc.list(viewer, ctx, { limit: 2 });
+    const first = await svc.list(viewer, ctx, { ...win, limit: 2 });
     expect(first.items.map((s) => s.id)).toEqual([ids[2], ids[1]]);
     expect(first.items[0]).toMatchObject({ room: 'hist-2', hasAgent: true, durationSeconds: 300 });
     expect(first.nextCursor).not.toBeNull();
-    const second = await svc.list(viewer, ctx, { limit: 2, cursor: first.nextCursor! });
+    const second = await svc.list(viewer, ctx, { ...win, limit: 2, cursor: first.nextCursor! });
     expect(second.items.map((s) => s.id)).toEqual([ids[0]]);
     expect(second.nextCursor).toBeNull();
     // sales' own session never shows up in support's list
-    const all = await svc.list(viewer, ctx, { limit: 50 });
+    const all = await svc.list(viewer, ctx, { ...win, limit: 50 });
     expect(all.items.every((s) => !s.room.startsWith('sales'))).toBe(true);
   });
 
   it('filters by identity, flag and room', async () => {
     expect(
-      (await svc.list(viewer, ctx, { limit: 50, identity: 'sara' })).items.map((s) => s.id),
+      (await svc.list(viewer, ctx, { ...win, limit: 50, identity: 'sara' })).items.map((s) => s.id),
     ).toEqual([ids[0]]);
     expect(
-      (await svc.list(viewer, ctx, { limit: 50, has: 'agent' })).items.map((s) => s.id),
+      (await svc.list(viewer, ctx, { ...win, limit: 50, has: 'agent' })).items.map((s) => s.id),
     ).toEqual([ids[2]]);
     expect(
-      (await svc.list(viewer, ctx, { limit: 50, room: 'hist-1' })).items.map((s) => s.id),
+      (await svc.list(viewer, ctx, { ...win, limit: 50, room: 'hist-1' })).items.map((s) => s.id),
     ).toEqual([ids[1]]);
   });
 
