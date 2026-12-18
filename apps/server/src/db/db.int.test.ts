@@ -465,6 +465,14 @@ describe('overview (P1-15)', () => {
     const ctx = await registry.resolveForActor(systemActor('test'), 'support');
     const sessionId = '0193f002-0000-7000-8000-0000000000d1';
     const q = pg.dbs.systemPool;
+    const rooms = new RoomService({
+      livekit: new FakeLiveKit(),
+      audit: new AuditWriter(pg.dbs.system, silentLog),
+    });
+    const svc = new OverviewService(pg.dbs.app, rooms, new AuditWriter(pg.dbs.system, silentLog));
+    // other suites share this DB, so compare against a baseline instead of an absolute number
+    const last = (s: Awaited<ReturnType<typeof svc.series>>) => s.points.at(-1)?.participants ?? 0;
+    const before = last(await svc.series(viewer, ctx, '1h'));
     await q.query(
       `INSERT INTO room_sessions (id, project_id, connection_id, room_sid, room_name, started_at)
        VALUES ($1, $2, $3, 'RM_over', 'support--over', now() - interval '30 minutes')`,
@@ -478,15 +486,10 @@ describe('overview (P1-15)', () => {
         [`0193f003-0000-7000-8000-0000000000e${i}`, proj, sessionId, `PA_o${i}`, `over-${i}`],
       );
     }
-    const rooms = new RoomService({
-      livekit: new FakeLiveKit(),
-      audit: new AuditWriter(pg.dbs.system, silentLog),
-    });
-    const svc = new OverviewService(pg.dbs.app, rooms, new AuditWriter(pg.dbs.system, silentLog));
     const s = await svc.series(viewer, ctx, '1h');
     expect(s.points.length).toBeGreaterThan(30);
-    expect(Math.max(...s.points.map((x) => x.participants))).toBe(2);
-    expect(s.points[0]?.participants).toBe(0);
+    // +2: the two support participants; the sales one must not count
+    expect(last(s) - before).toBe(2);
     const o = await svc.get(viewer, ctx);
     expect(o.health.livekit).toBe('ok');
     expect(o.health.nodes).toBeNull();
