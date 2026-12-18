@@ -21,16 +21,14 @@
 
 ---
 
-## قرارات محتاجها منك قبل ما أبدأ
+## القرارات (اتحسمت)
 
-| # | القرار | اقتراحي | ليه مهم |
-|---|---|---|---|
-| D1 | الـ object storage في الـ dev والـ CI (IMP-001) | **SeaweedFS** (موجود فعلًا تحت `--profile storage`)، وفي production أي S3 بتاعكم | الـ Console بيكلم S3 API بس، فالكود واحد. لو عندكم registry داخلي فيه MinIO قولّي |
-| D2 | الـ OTel backend للتطوير ولمعيار "Open trace" | **Jaeger** في الـ dev (موجود تحت `--profile otel`)، و SigNoz يتجرّب على staging | الـ "Open trace" مجرد link template، فأي backend ينفع |
-| D3 | SIP في الـ CI | `livekit/sip` + **SIPp** كطرف تاني في الـ CI بس | مكالمة حقيقية محتاجة trunk عند مزوّد. الـ wizard والـ E2E 8 بيتجربوا ضد SIPp |
-| D4 | الشغل التقيل (egress بـ Chrome، و SIP) | **في الـ CI بس**، وعلى جهازك بس الحاجات الخفيفة | الـ egress لوحده محتاج ~2–4GB RAM، وجهازك 8GB |
-
-لو مفيش رد، هشتغل بالاقتراحات دي وأسجّلها في الـ CHANGELOG.
+| # | القرار | ليه |
+|---|---|---|
+| D1 | **Storage:** SeaweedFS (S3 API) في الـ dev والـ CI، و **S3 حقيقي في production** | الـ Console بيكلم S3 API بس، فالكود واحد. والـ credentials في production بالمرجع (Secret)، مش في الـ DB |
+| D2 | **OTel كامل: traces و metrics و logs بـ OTLP، ومن غير أي ربط بـ backend معيّن** | الـ backend ممكن يبقى SigNoz أو Datadog أو غيرهم: الـ Console بيطلّع OTLP قياسي لـ OTel Collector، والـ Collector هو اللي بيوجّه. و "Open trace" مجرد link template في الإعدادات. في الـ CI الـ Collector بيكتب لملف، والـ tests بتتأكد من الـ 3 signals. وفي الـ dev فيه Jaeger للـ traces بس، كأداة مساعدة |
+| D3 | **SIP في الـ CI ضد SIPp**، مش trunk حقيقي | مكالمة حقيقية محتاجة مزوّد. SIPp بيمثّل الطرف التاني (داخل وخارج) |
+| D4 | **الشغل التقيل (egress، و ingress، و SIP، و perf) في الـ CI بس** | جهاز التطوير 8GB. محليًا: unit و typecheck و lint بس |
 
 ---
 
