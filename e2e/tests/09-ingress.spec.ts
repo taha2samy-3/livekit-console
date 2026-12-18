@@ -81,7 +81,9 @@ test('9. an RTMP ingress brings a stream into the room', async ({ page }) => {
 
     // …and the ingress list shows it live.
     await page.goto(`/p/${PROJECT}/ingress`);
-    await expect(page.getByRole('row', { name: new RegExp(name) }).getByText('Live')).toBeVisible({
+    await expect(
+      page.getByRole('row', { name: new RegExp(name) }).getByText('Live', { exact: true }),
+    ).toBeVisible({
       timeout: 30_000,
     });
   } finally {
