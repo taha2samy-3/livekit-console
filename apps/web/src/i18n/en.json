@@ -319,7 +319,7 @@
     },
     "health": "Health",
     "livekit": "LiveKit",
-    "nodes": "{count, plural, one {# node} other {# nodes}}",
+    "nodes": "{count, plural, one {# node} other {# nodes}} (whole cluster)",
     "reachable": "Reachable",
     "unreachable": "Unreachable",
     "webhooks": "Webhooks",

@@ -319,7 +319,7 @@
     },
     "health": "الحالة",
     "livekit": "LiveKit",
-    "nodes": "{count, plural, zero {لا nodes} one {node واحد} two {node اثنان} few {# nodes} many {# nodes} other {# nodes}}",
+    "nodes": "{count, plural, zero {لا nodes} one {node واحد} two {node اثنان} few {# nodes} many {# nodes} other {# nodes}} (الـ cluster كله)",
     "reachable": "متاح",
     "unreachable": "غير متاح",
     "webhooks": "Webhooks",

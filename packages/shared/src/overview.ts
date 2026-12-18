@@ -16,7 +16,7 @@ export type OverviewDto = {
   };
   health: {
     livekit: 'ok' | 'down';
-    /** Cluster-wide; null when Prometheus is not configured or unreachable. */
+    /** Cluster-wide, platform admins only; null otherwise, or when Prometheus is not configured/unreachable. */
     nodes: number | null;
     lastWebhookAt: string | null;
   };

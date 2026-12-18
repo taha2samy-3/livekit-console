@@ -24,7 +24,11 @@ export async function csrfToken(context: BrowserContext): Promise<string> {
   return ((await res.json()) as { csrfToken: string }).csrfToken;
 }
 
-export type Bot = { stop: () => void };
+export type Bot = {
+  stop: () => void;
+  /** Resolves when the bot reports that it is connected to the room. */
+  connected: Promise<void>;
+};
 
 /** A test participant: the `lk` CLI publishing demo tracks, so no camera is needed (doc/14). */
 export function startBot(fullRoom: string, identity: string): Bot {
@@ -56,11 +60,19 @@ export function startBot(fullRoom: string, identity: string): Bot {
     ],
     { stdio: ['ignore', 'pipe', 'pipe'] },
   );
+  let markConnected: () => void = () => undefined;
+  const connected = new Promise<void>((resolve) => (markConnected = resolve));
   // Bot output goes to the test log: when a room never appears, this says why.
-  child.stdout?.on('data', (d: Buffer) => console.log(`[bot ${identity}] ${d.toString().trim()}`));
-  child.stderr?.on('data', (d: Buffer) => console.log(`[bot ${identity}] ${d.toString().trim()}`));
+  const relay = (d: Buffer) => {
+    const text = d.toString().trim();
+    console.log(`[bot ${identity}] ${text}`);
+    if (text.includes('connected to room')) markConnected();
+  };
+  child.stdout?.on('data', relay);
+  child.stderr?.on('data', relay);
   child.on('exit', (code) => console.log(`[bot ${identity}] exited with ${code}`));
   return {
+    connected,
     stop: () => {
       try {
         execFileSync('docker', ['rm', '-f', name], { stdio: 'ignore' });
