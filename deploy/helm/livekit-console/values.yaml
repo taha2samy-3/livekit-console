@@ -27,6 +27,19 @@ otel:
   environment: prod
   samplerArg: '0.1'
 
+# MCP server (doc/10): disabled by default until explicitly enabled.
+mcp:
+  enabled: false
+  writeEnabled: false
+
+# Feature flags (doc/04 §1, P3-08): enable after verifying on your LiveKit version.
+features:
+  participantMove: false
+  participantRpc: false
+
+alerts:
+  emailFrom: livekit-console@localhost
+
 # Existing Secrets and the keys the Console reads from them.
 secrets:
   oidc: { name: console-oidc, key: OIDC_CLIENT_SECRET }
@@ -34,10 +47,18 @@ secrets:
   db:
     name: console-db # keys: DATABASE_URL, DATABASE_URL_JOBS, DATABASE_URL_MIGRATE
   keycloakAdmin: { name: console-keycloak-admin, key: KEYCLOAK_ADMIN_CLIENT_SECRET }
+  # Optional secrets (leave name empty when unused).
+  smtp: { name: '', key: SMTP_URL }
+  otelPii: { name: '', key: OTEL_PII_KEY }
+  keycloakEvents: { name: '', key: KEYCLOAK_EVENTS_SECRET }
   # One entry per LiveKit connection, named like the connection's apiSecretRef.
   # Mounted as files under /secrets/<ref>.
   livekit: []
   #  - { ref: LK_PROD_API_SECRET, secretName: console-lk-prod, key: LK_API_SECRET }
+  # Additional secret files (e.g. S3 storage credentials, alert webhook/Slack URLs) mounted under /secrets/<ref>.
+  extra: []
+  #  - { ref: RECORDINGS_S3_SECRET, secretName: console-s3, key: SECRET_KEY }
+  #  - { ref: ALERTS_SLACK_URL, secretName: console-alerts, key: SLACK_URL }
 
 # Rendered into a ConfigMap and read on first start (CONNECTIONS_BOOTSTRAP). No secrets here.
 connections:
