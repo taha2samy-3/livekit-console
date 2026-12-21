@@ -18,6 +18,7 @@ export default tseslint.config(
       '**/.turbo/**',
       'apps/server/drizzle/**',
       'doc/**',
+      'tools/test-voice/**',
     ],
   },
   js.configs.recommended,
