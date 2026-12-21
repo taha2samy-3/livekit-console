@@ -33,7 +33,8 @@
     "settings": "Project settings",
     "automations": "Automations",
     "alerts": "Alerts",
-    "flows": "Flows"
+    "flows": "Flows",
+    "mcp": "MCP server"
   },
   "top": {
     "project": "Project",
@@ -1222,5 +1223,69 @@
       "resumed": "Resumed"
     },
     "nodeOption": "{label} ({id})"
+  },
+  "mcp": {
+    "title": "MCP server",
+    "subtitle": "Connect AI assistants (Claude, Cursor, IDEs, or MCP Inspector) to this project using the same RBAC permissions, project scope, and audit trail (via=mcp) as the Console UI.",
+    "projectSettings": "Project MCP settings",
+    "platformSettings": "Platform MCP settings",
+    "statusTitle": "Status & endpoints",
+    "active": "MCP active",
+    "disabled": "MCP disabled",
+    "writesActive": "Write tools enabled",
+    "writesOff": "Read-only",
+    "allowedSummary": "{allowed} of {total} tools available to you",
+    "platformOffNote": "MCP is turned off at the platform level. A platform admin can enable it from Platform settings (when enabled in the deployment environment).",
+    "projectOffNote": "MCP is turned off for this project. A project admin can enable it from Project settings.",
+    "endpoint": "Streamable HTTP endpoint",
+    "resourceMetadata": "OAuth Protected Resource Metadata (RFC 9728)",
+    "issuer": "Authorization server (Keycloak realm)",
+    "guideTitle": "How to connect & use",
+    "guideIntro": "LiveKit Console acts as an OAuth 2.1 Resource Server backed by your Keycloak realm. Every tool call runs with your own user token and role permissions.",
+    "step1": "Add the Streamable HTTP endpoint below to your MCP client and complete the Keycloak OAuth sign-in flow when prompted.",
+    "step2": "If you belong to more than one project, pass project: \"{project}\" when calling scoped tools (optional when you belong to only one project).",
+    "step3": "Ask your assistant to inspect rooms, egress presets, recordings, SIP calls, alerts, or automations—or run write actions if your role and kill switches allow them.",
+    "clientsLabel": "MCP client setup examples",
+    "tabs": {
+      "claudeCode": "Claude Code",
+      "jsonConfig": "JSON config",
+      "inspector": "MCP Inspector"
+    },
+    "copy": "Copy",
+    "snippets": {
+      "claudeCodeTitle": "Claude Code CLI",
+      "claudeCodeDesc": "Registers the Console as a Streamable HTTP MCP server in Claude Code.",
+      "jsonConfigTitle": "Claude Desktop / Cursor / Windsurf / VS Code",
+      "jsonConfigDesc": "Paste this entry into your client's MCP configuration file (mcp.json).",
+      "inspectorTitle": "MCP Inspector (manual testing)",
+      "inspectorDesc": "Launch the inspector, pick Streamable HTTP transport, paste {endpoint}, and sign in with a Keycloak Bearer token."
+    },
+    "securityAudit": "Audit trail: every tool invocation is recorded in the Audit log with via=mcp, client ID, and result.",
+    "securityLimits": "Rate limits: 60 tool calls/min per user, and 5/min for destructive tools.",
+    "securityUntrusted": "Prompt-injection safety: names, metadata, and attributes are returned as user data and truncated to 2 KB.",
+    "securityExcluded": "Never exposed: token minting, SIP trunk/rule credentials, storage targets, connections, or deleting recordings.",
+    "catalogTitle": "Tool catalog",
+    "searchPlaceholder": "Search tools by name, title, permission, or description…",
+    "filterKind": "Filter by tool kind",
+    "kindAll": "All kinds",
+    "onlyAllowed": "Only tools I can call",
+    "kind": {
+      "read": "Read",
+      "write": "Write",
+      "destructive": "Destructive"
+    },
+    "col": {
+      "tool": "Tool",
+      "kind": "Kind",
+      "permission": "Permission",
+      "access": "Access",
+      "description": "Description"
+    },
+    "anyAuthenticated": "authenticated",
+    "accessAllowed": "Available",
+    "accessUnavailable": "Unavailable",
+    "featureFlagOff": "Flag off",
+    "emptyTitle": "No matching tools",
+    "emptyBody": "Try clearing your search or filters."
   }
 }

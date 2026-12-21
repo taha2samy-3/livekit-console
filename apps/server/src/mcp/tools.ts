@@ -4,7 +4,9 @@ import {
   explorerFilterSchema,
   explorerQuerySchema,
   identitySchema,
+  moveParticipantSchema,
   participantPermissionSchema,
+  performRpcSchema,
   roomNameSchema,
   sessionsQuerySchema,
   WIDE_EVENT_TYPES,
@@ -13,11 +15,15 @@ import {
 import { z, type ZodRawShape } from 'zod';
 import type { Actor } from '../auth/actor.js';
 import type { AgentService } from '../services/agents.js';
+import type { AlertService } from '../services/alerts.js';
 import type { AuditLogService } from '../services/auditLog.js';
+import type { AutomationService } from '../services/automations.js';
 import type { EgressService } from '../services/egress.js';
 import { ServiceError } from '../services/errors.js';
+import type { IngressService } from '../services/ingress.js';
 import type { OverviewService } from '../services/overview.js';
 import type { ProjectContext, ProjectRegistry } from '../services/projects.js';
+import type { RecordingService } from '../services/recordings.js';
 import type { RoomService } from '../services/rooms.js';
 import type { SessionService } from '../services/sessions.js';
 import type { SipService } from '../services/sip.js';
@@ -33,9 +39,13 @@ export type McpServices = {
   whereIs: WhereIsService;
   overview: OverviewService;
   egress: EgressService;
+  recordings: RecordingService;
+  ingress: IngressService;
   sip: SipService;
   agents: AgentService;
   wideEvents: WideEventService;
+  automations: AutomationService;
+  alerts: AlertService;
 };
 
 export type ToolKind = 'read' | 'write' | 'destructive';
@@ -204,6 +214,65 @@ export const TOOLS: ToolDef[] = [
       }),
   ),
   read(
+    'list_egress_presets',
+    'List egress presets',
+    'Saved recording/streaming presets with their IDs (pass a presetId to start_egress).',
+    'egress:read',
+    {},
+    (s, a, p) => s.egress.presets(a, p),
+  ),
+  read(
+    'list_recordings',
+    'List recordings',
+    'Saved recordings in the project, newest first (no presigned download URLs).',
+    'recordings:read',
+    {
+      room: room.optional(),
+      from: z.iso.datetime().optional(),
+      to: z.iso.datetime().optional(),
+      limit: z.number().int().min(1).max(100).default(20),
+    },
+    (s, a, p, x) =>
+      s.recordings.list(a, p, {
+        room: opt<string>(x.room),
+        from: opt<string>(x.from),
+        to: opt<string>(x.to),
+        limit: x.limit as number,
+      }),
+  ),
+  read(
+    'list_ingress',
+    'List ingress endpoints',
+    'RTMP/WHIP/URL ingress endpoints of the project (no stream keys).',
+    'ingress:read',
+    {},
+    (s, a, p) => s.ingress.list(a, p),
+  ),
+  read(
+    'list_automations',
+    'List automations',
+    'Automation rules configured for the project and their last run status.' + UNTRUSTED,
+    'automations:read',
+    {},
+    (s, a, p) => s.automations.list(a, p),
+  ),
+  read(
+    'list_alerts',
+    'List alert rules',
+    'In-console alert rules configured for the project and their current state.' + UNTRUSTED,
+    'alerts:read',
+    {},
+    (s, a, p) => s.alerts.list(a, p),
+  ),
+  read(
+    'list_alert_events',
+    'List alert events',
+    'Recent alert transitions (firing / ok) for the project.' + UNTRUSTED,
+    'alerts:read',
+    {},
+    (s, a, p) => s.alerts.events(a, p),
+  ),
+  read(
     'list_sip_calls',
     'List SIP calls',
     'SIP calls with status and end reason (failures included). Numbers are masked unless you can manage SIP.',
@@ -353,6 +422,69 @@ export const TOOLS: ToolDef[] = [
       await s.rooms.end(a, p, str(x.room));
       return { ended: x.room };
     },
+  ),
+  write(
+    'update_room_metadata',
+    'Update room metadata',
+    'Replace the metadata string attached to a live room.',
+    'rooms:write',
+    'write',
+    {
+      room,
+      metadata: z.string().max(16_384).describe('New room metadata string (often JSON).'),
+    },
+    (s, a, p, x) => s.rooms.updateMetadata(a, p, str(x.room), str(x.metadata)),
+  ),
+  write(
+    'move_participant',
+    'Move or forward a participant',
+    'Move (disconnect and rejoin) or forward (stay and also join) a participant to another room in the same project. Requires the participantMove feature flag.',
+    'participants:write',
+    'destructive',
+    {
+      room,
+      identity,
+      destinationRoom: room.describe('Destination room name inside the same project.'),
+      mode: z.enum(['move', 'forward']).default('move'),
+    },
+    async (s, a, p, x) => {
+      const input = moveParticipantSchema.parse({
+        destinationRoom: x.destinationRoom,
+        mode: x.mode,
+      });
+      await s.rooms.moveParticipant(a, p, str(x.room), str(x.identity), input);
+      return { moved: x.identity, destinationRoom: input.destinationRoom, mode: input.mode };
+    },
+  ),
+  write(
+    'perform_rpc',
+    'Call participant RPC',
+    'Invoke an RPC method on a live participant (typically an agent) and return its payload. Requires the participantRpc feature flag.',
+    'participants:write',
+    'write',
+    {
+      room,
+      identity,
+      method: z.string().trim().min(1).max(128).describe('RPC method name.'),
+      payload: z
+        .string()
+        .max(15 * 1024)
+        .default('')
+        .describe('String payload sent to the RPC handler.'),
+      responseTimeoutMs: z.number().int().min(1000).max(15_000).default(10_000),
+    },
+    (s, a, p, x) =>
+      s.rooms.performRpc(
+        a,
+        p,
+        str(x.room),
+        str(x.identity),
+        performRpcSchema.parse({
+          method: x.method,
+          payload: x.payload,
+          responseTimeoutMs: x.responseTimeoutMs,
+        }),
+      ),
   ),
   write(
     'mute_track',

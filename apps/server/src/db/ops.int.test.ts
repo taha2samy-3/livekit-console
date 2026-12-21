@@ -18,6 +18,10 @@ import { SipService } from '../services/sip.js';
 import { buildWideEvents, ConsoleEventWriter, WideEventService } from '../services/wideEvents.js';
 import { autoRecordHook, SettingsService } from '../services/settings.js';
 import { FlowService } from '../services/flows.js';
+import { AutomationService } from '../services/automations.js';
+import { AlertService } from '../services/alerts.js';
+import { ChannelService, Notifier } from '../services/notify.js';
+import { ListViewService } from '../services/listViews.js';
 import { StorageService } from '../services/storage.js';
 import { EgressService } from '../services/egress.js';
 import { TokenService } from '../services/tokens.js';
@@ -520,5 +524,117 @@ describe('flows & crash-recovery checkpointing (P3-11, ADR-009, ADR-018)', () =>
     expect(resumed.resume.nextNodeId).toBe('end');
     expect(resumed.resume.variables).toEqual({ ticket_id: 'TK-42', issue: 'Audio echo' });
     expect(resumed.resume.skipToolNodeIds).toEqual(['create_ticket']);
+  });
+});
+
+describe('phase 3 services against real Postgres & RLS (automations, alerts, channels, views)', () => {
+  it('enforces CRUD, ISO timestamps, duplicate conflicts, and project isolation', async () => {
+    const notifier = new Notifier({ from: 'test@console.invalid' });
+    const channels = new ChannelService(pg.dbs.app, audit, notifier);
+    const automations = new AutomationService(pg.dbs.app, audit);
+    const alerts = new AlertService(pg.dbs.app, audit);
+    const views = new ListViewService(pg.dbs.app, audit);
+
+    // 1. Notification channels (webhook, secret ref only) + RLS isolation.
+    const ch = await channels.create(admin, support, {
+      name: 'ops-webhook',
+      type: 'webhook',
+      urlRef: 'OPS_WEBHOOK_URL',
+    });
+    expect(new Date(ch.createdAt).toISOString()).toBeTruthy();
+    expect(await channels.list(admin, support)).toHaveLength(1);
+    expect(await channels.list(salesAdmin, sales)).toEqual([]);
+
+    // 2. Automations: create, cross-project ref rejection, duplicate name, update, runs, delete.
+    const auto = await automations.create(admin, support, {
+      name: 'dispatch-on-start',
+      enabled: true,
+      trigger: { type: 'event', event: 'room_started' },
+      conditions: [],
+      actions: [
+        { type: 'dispatch_agent', agentName: 'support-agent' },
+        { type: 'notify', channelId: ch.id, message: 'Room started' },
+      ],
+    });
+    expect(new Date(auto.updatedAt).toISOString()).toBeTruthy();
+    expect(await automations.list(salesAdmin, sales)).toEqual([]);
+    await expect(
+      automations.create(admin, support, {
+        name: 'dispatch-on-start',
+        enabled: true,
+        trigger: { type: 'event', event: 'room_started' },
+        conditions: [],
+        actions: [{ type: 'end_room' }],
+      }),
+    ).rejects.toMatchObject({ kind: 'conflict' });
+    await expect(
+      automations.create(salesAdmin, sales, {
+        name: 'steal-channel',
+        enabled: true,
+        trigger: { type: 'event', event: 'room_started' },
+        conditions: [],
+        actions: [{ type: 'notify', channelId: ch.id, message: 'nope' }],
+      }),
+    ).rejects.toMatchObject({ kind: 'validation' });
+    const updatedAuto = await automations.update(admin, support, auto.id, {
+      name: 'dispatch-on-start',
+      enabled: false,
+      trigger: { type: 'event', event: 'room_started' },
+      conditions: [],
+      actions: [{ type: 'dispatch_agent', agentName: 'support-agent-v2' }],
+    });
+    expect(updatedAuto.enabled).toBe(false);
+    expect(await automations.runs(admin, support, auto.id)).toEqual([]);
+
+    // 3. Alerts: create, RLS isolation, duplicate name, update, events, delete.
+    const rule = await alerts.create(admin, support, {
+      name: 'stalled-webhooks',
+      kind: 'webhooks_stalled',
+      enabled: true,
+      threshold: 10,
+      windowMinutes: 10,
+      channelIds: [ch.id],
+    });
+    expect(await alerts.list(admin, support)).toHaveLength(1);
+    expect(await alerts.list(salesAdmin, sales)).toEqual([]);
+    await expect(
+      alerts.create(admin, support, {
+        name: 'stalled-webhooks',
+        kind: 'webhooks_stalled',
+        enabled: true,
+        threshold: 5,
+        windowMinutes: 5,
+        channelIds: [],
+      }),
+    ).rejects.toMatchObject({ kind: 'conflict' });
+    const updatedRule = await alerts.update(admin, support, rule.id, {
+      name: 'stalled-webhooks',
+      kind: 'webhooks_stalled',
+      enabled: false,
+      threshold: 15,
+      windowMinutes: 10,
+      channelIds: [ch.id],
+    });
+    expect(updatedRule.enabled).toBe(false);
+    expect(await alerts.events(admin, support)).toEqual([]);
+
+    // 4. Saved list views: save, RLS isolation, duplicate name, list, remove.
+    const view = await views.save(admin, support, 'sessions', {
+      name: 'with-sip',
+      params: { has: 'sip' },
+    });
+    expect(new Date(view.createdAt).toISOString()).toBeTruthy();
+    expect(await views.list(admin, support, 'sessions')).toHaveLength(1);
+    expect(await views.list(salesAdmin, sales, 'sessions')).toEqual([]);
+    await expect(
+      views.save(admin, support, 'sessions', { name: 'with-sip', params: { has: 'agent' } }),
+    ).rejects.toMatchObject({ kind: 'conflict' });
+    await views.remove(admin, support, 'sessions', view.id);
+    expect(await views.list(admin, support, 'sessions')).toEqual([]);
+
+    // Clean up created rows.
+    await alerts.remove(admin, support, rule.id);
+    await automations.remove(admin, support, auto.id);
+    await channels.remove(admin, support, ch.id);
   });
 });

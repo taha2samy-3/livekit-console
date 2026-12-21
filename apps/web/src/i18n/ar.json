@@ -33,7 +33,8 @@
     "settings": "إعدادات المشروع",
     "automations": "الأتمتة",
     "alerts": "التنبيهات",
-    "flows": "المخططات (Flows)"
+    "flows": "المخططات (Flows)",
+    "mcp": "سيرفر MCP"
   },
   "top": {
     "project": "المشروع",
@@ -1222,5 +1223,69 @@
       "resumed": "استُكمل"
     },
     "nodeOption": "{label} ({id})"
+  },
+  "mcp": {
+    "title": "سيرفر MCP",
+    "subtitle": "وصّل مساعدي الـ AI (مثل Claude وCursor والـ IDEs وMCP Inspector) بالمشروع ده بنفس صلاحيات الـ RBAC ونطاق المشروع وسجل التدقيق (via=mcp) بتاع الـ Console.",
+    "projectSettings": "إعدادات MCP للمشروع",
+    "platformSettings": "إعدادات MCP للمنصة",
+    "statusTitle": "الحالة والروابط",
+    "active": "MCP شغّال",
+    "disabled": "MCP متوقف",
+    "writesActive": "أدوات التعديل مفعّلة",
+    "writesOff": "قراءة فقط",
+    "allowedSummary": "{allowed} من أصل {total} أداة متاحة ليك",
+    "platformOffNote": "MCP متوقف على مستوى المنصة. يقدر platform-admin يشغّله من إعدادات المنصة (لو مفعّل في بيئة النشر).",
+    "projectOffNote": "MCP متوقف للمشروع ده. يقدر مدير المشروع يشغّله من إعدادات المشروع.",
+    "endpoint": "رابط Streamable HTTP",
+    "resourceMetadata": "بيانات المورد المحمي OAuth (RFC 9728)",
+    "issuer": "سيرفر المصادقة (Keycloak realm)",
+    "guideTitle": "إزاي توصّله وتستخدمه",
+    "guideIntro": "الـ Console بيشتغل كـ OAuth 2.1 Resource Server معتمد على Keycloak. كل استدعاء لأداة بيتنفذ بتوكن المستخدم وصلاحياته.",
+    "step1": "ضيف رابط Streamable HTTP اللي تحت في الـ MCP client بتاعك وسجّل دخولك عبر Keycloak لما يطلب منك.",
+    "step2": "لو عندك أكتر من مشروع، ابعت project: \"{project}\" مع استدعاءات الأدوات (اختياري لو عندك مشروع واحد بس).",
+    "step3": "اطلب من المساعد يفحص الغرف أو presets التسجيل أو التسجيلات أو مكالمات SIP أو التنبيهات أو الأتمتة — أو ينفّذ تعديلات لو صلاحيتك والمفاتيح سامحين.",
+    "clientsLabel": "أمثلة إعداد عملاء MCP",
+    "tabs": {
+      "claudeCode": "Claude Code",
+      "jsonConfig": "إعداد JSON",
+      "inspector": "MCP Inspector"
+    },
+    "copy": "نسخ",
+    "snippets": {
+      "claudeCodeTitle": "أمر Claude Code CLI",
+      "claudeCodeDesc": "بيسجّل الـ Console كسيرفر MCP من نوع Streamable HTTP جوه Claude Code.",
+      "jsonConfigTitle": "Claude Desktop / Cursor / Windsurf / VS Code",
+      "jsonConfigDesc": "انسخ الإعداد ده في ملف إعدادات الـ MCP بتاع التطبيق (mcp.json).",
+      "inspectorTitle": "MCP Inspector (للاختبار اليدوي)",
+      "inspectorDesc": "شغّل الـ Inspector، اختار Streamable HTTP، حط الرابط {endpoint}، وسجّل دخولك بتوكن Bearer من Keycloak."
+    },
+    "securityAudit": "سجل التدقيق: كل أداة بتتنادى بتتسجل في Audit log بـ via=mcp وclient ID والنتيجة.",
+    "securityLimits": "حدود الاستخدام: 60 استدعاء/دقيقة للمستخدم، و5/دقيقة للأدوات الخطيرة (destructive).",
+    "securityUntrusted": "حماية من prompt injection: الأسماء والـ metadata بتترجع كبيانات ومقصوصة عند 2 KB.",
+    "securityExcluded": "مش مكشوف عمدًا: إصدار التوكنات، بيانات دخول SIP، أماكن التخزين، الاتصالات، أو حذف التسجيلات.",
+    "catalogTitle": "كتالوج الأدوات",
+    "searchPlaceholder": "دوّر بالاسم أو العنوان أو الصلاحية أو الوصف…",
+    "filterKind": "تصفية حسب النوع",
+    "kindAll": "كل الأنواع",
+    "onlyAllowed": "الأدوات المتاحة ليا فقط",
+    "kind": {
+      "read": "قراءة",
+      "write": "تعديل",
+      "destructive": "خطيرة"
+    },
+    "col": {
+      "tool": "الأداة",
+      "kind": "النوع",
+      "permission": "الصلاحية",
+      "access": "الحالة",
+      "description": "الوصف"
+    },
+    "anyAuthenticated": "أي مستخدم مسجّل",
+    "accessAllowed": "متاحة",
+    "accessUnavailable": "غير متاحة",
+    "featureFlagOff": "الـ Flag مقفول",
+    "emptyTitle": "مفيش أدوات مطابقة",
+    "emptyBody": "جرّب تمسح البحث أو تغيّر الفلاتر."
   }
 }

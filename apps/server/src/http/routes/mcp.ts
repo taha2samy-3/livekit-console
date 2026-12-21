@@ -1,14 +1,19 @@
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
+import { projectSlugSchema, type ProjectMcpDto } from '@lkc/shared';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import { z } from 'zod';
 import type { Actor } from '../../auth/actor.js';
 import { buildMcpServer, type McpContext } from '../../mcp/server.js';
-import type { OidcPort } from '../auth-plugin.js';
+import { TOOLS } from '../../mcp/tools.js';
+import { requireActor, type OidcPort } from '../auth-plugin.js';
 
 export type McpRouteDeps = McpContext & {
   oidc: Pick<OidcPort, 'verifyBearer'>;
   publicUrl: string;
   issuer: string;
 };
+
+const projectParams = z.object({ project: projectSlugSchema });
 
 /**
  * doc/10 §3: Streamable HTTP on /mcp, stateless (every POST carries its Bearer token), with the
@@ -25,6 +30,49 @@ export async function mcpRoutes(app: FastifyInstance, d: McpRouteDeps): Promise<
     resource_name: 'LiveKit Console MCP',
     resource_documentation: `${base}/docs/mcp`,
   };
+
+  /** Project-scoped MCP overview for the GUI (/p/:project/mcp): status, URLs, and tool catalog. */
+  app.get(
+    '/api/v1/projects/:project/mcp',
+    { config: { permission: 'rooms:read' } },
+    async (req): Promise<ProjectMcpDto> => {
+      const actor = requireActor(req);
+      const { project: slug } = projectParams.parse(req.params);
+      const project = await d.services.registry.resolveForActor(actor, slug);
+      const [platform, proj] = await Promise.all([d.gate.platform(), d.gate.project(project)]);
+      const effectiveEnabled = platform.enabled && proj.allowed;
+      const effectiveWriteEnabled = effectiveEnabled && platform.writeEnabled && proj.writeAllowed;
+      const features = d.services.rooms.features();
+      return {
+        endpoint: `${base}/mcp`,
+        resourceMetadata: metadataUrl,
+        issuer: d.issuer,
+        platformEnabled: platform.enabled,
+        platformWriteEnabled: platform.writeEnabled,
+        projectAllowed: proj.allowed,
+        projectWriteAllowed: proj.writeAllowed,
+        effectiveEnabled,
+        effectiveWriteEnabled,
+        tools: TOOLS.map((t) => {
+          const featureDisabled =
+            (t.name === 'move_participant' && !features.participantMove) ||
+            (t.name === 'perform_rpc' && !features.participantRpc);
+          const hasPerm = t.permission === null || actor.permissions.has(t.permission);
+          const kindAllowed = t.kind === 'read' ? effectiveEnabled : effectiveWriteEnabled;
+          return {
+            name: t.name,
+            title: t.title,
+            description: t.description,
+            permission: t.permission,
+            kind: t.kind,
+            scoped: t.scoped,
+            allowed: hasPerm && kindAllowed && !featureDisabled,
+            ...(featureDisabled ? { featureDisabled: true } : {}),
+          };
+        }),
+      };
+    },
+  );
 
   const unauthorized = (reply: FastifyReply, error?: string) =>
     reply

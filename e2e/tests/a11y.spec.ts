@@ -21,6 +21,7 @@ const ROUTES = [
   'automations',
   'alerts',
   'flows',
+  'mcp',
   'settings',
 ];
 

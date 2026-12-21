@@ -223,6 +223,33 @@ beforeAll(async () => {
     media: mediaDeps(audit),
     ops: opsDeps(audit),
     phase3: phase3Deps(audit),
+    mcp: {
+      services: {
+        registry: new FakeRegistry(),
+        rooms: roomSvc,
+        history: new SessionService(fakeSessionDb(), audit),
+        auditLog: new AuditLogService(fakeSessionDb(), audit),
+        whereIs: new WhereIsService(fakeSessionDb(), roomSvc, audit),
+        overview: new OverviewService(fakeSessionDb(), roomSvc, audit),
+        egress: mediaDeps(audit).egress,
+        recordings: mediaDeps(audit).recordings,
+        ingress: mediaDeps(audit).ingress,
+        sip: opsDeps(audit).sip,
+        agents: opsDeps(audit).agents,
+        wideEvents: opsDeps(audit).wideEvents,
+        automations: phase3Deps(audit).automations,
+        alerts: phase3Deps(audit).alerts,
+      },
+      audit,
+      limiter: { check: () => undefined } as never,
+      version: '0.0.0-test',
+      publicUrl: 'http://console.test',
+      issuer: 'http://keycloak.test/realms/livekit',
+      gate: {
+        platform: async () => ({ enabled: true, writeEnabled: true }),
+        project: async () => ({ allowed: true, writeAllowed: true }),
+      },
+    },
     rateLimitPerMinute: 100_000,
   });
   await app.ready();
@@ -466,6 +493,7 @@ const ROUTE_TABLE: RouteInfo[] = [
   { method: 'GET', url: '/api/v1/features', permission: 'authenticated' },
   { method: 'GET', url: '/api/v1/platform/mcp', permission: 'platform:admin' },
   { method: 'PUT', url: '/api/v1/platform/mcp', permission: 'platform:admin' },
+  { method: 'GET', url: '/api/v1/projects/:project/mcp', permission: 'rooms:read' },
 ];
 
 describe('route inventory', () => {
@@ -512,6 +540,43 @@ describe('route inventory', () => {
     await opsRoutes(f, { ...opsDeps(new MemoryAudit()), registry: new FakeRegistry() });
     const { phase3Routes } = await import('./routes/phase3.js');
     await phase3Routes(f, { ...phase3Deps(new MemoryAudit()), registry: new FakeRegistry() });
+    const { mcpRoutes } = await import('./routes/mcp.js');
+    await mcpRoutes(f, {
+      oidc: fakeOidc,
+      publicUrl: 'http://console.test',
+      issuer: 'http://keycloak.test/realms/livekit',
+      audit: new MemoryAudit(),
+      limiter: { check: () => undefined } as never,
+      version: '0.0.0-test',
+      gate: {
+        platform: async () => ({ enabled: true, writeEnabled: true }),
+        project: async () => ({ allowed: true, writeAllowed: true }),
+      },
+      services: {
+        registry: new FakeRegistry(),
+        rooms: new RoomService({ livekit: new FakeLiveKit(), audit: new MemoryAudit() }),
+        history: new SessionService(fakeSessionDb(), new MemoryAudit()),
+        auditLog: new AuditLogService(fakeSessionDb(), new MemoryAudit()),
+        whereIs: new WhereIsService(
+          fakeSessionDb(),
+          new RoomService({ livekit: new FakeLiveKit(), audit: new MemoryAudit() }),
+          new MemoryAudit(),
+        ),
+        overview: new OverviewService(
+          fakeSessionDb(),
+          new RoomService({ livekit: new FakeLiveKit(), audit: new MemoryAudit() }),
+          new MemoryAudit(),
+        ),
+        egress: mediaDeps(new MemoryAudit()).egress,
+        recordings: mediaDeps(new MemoryAudit()).recordings,
+        ingress: mediaDeps(new MemoryAudit()).ingress,
+        sip: opsDeps(new MemoryAudit()).sip,
+        agents: opsDeps(new MemoryAudit()).agents,
+        wideEvents: opsDeps(new MemoryAudit()).wideEvents,
+        automations: phase3Deps(new MemoryAudit()).automations,
+        alerts: phase3Deps(new MemoryAudit()).alerts,
+      },
+    });
     await f.ready();
     expect(declared.sort()).toEqual(ROUTE_TABLE.map((r) => `${r.method} ${r.url}`).sort());
     expect(routes).toHaveLength(ROUTE_TABLE.length);

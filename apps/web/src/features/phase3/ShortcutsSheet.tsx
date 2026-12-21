@@ -45,7 +45,7 @@ export function ShortcutsSheet() {
         title={t('shortcuts.title')}
         onClick={() => setOpen(true)}
       >
-        <Keyboard aria-hidden className="size-4" />
+        <Keyboard aria-hidden className="size-5" />
       </Button>
       <Dialog open={open} onOpenChange={setOpen} title={t('shortcuts.title')}>
         <dl className="flex flex-col divide-y divide-border">

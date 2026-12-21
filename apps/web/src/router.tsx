@@ -31,6 +31,7 @@ import { EventLogPage } from './features/ops/EventLogPage';
 import { SettingsPage } from './features/ops/SettingsPage';
 import { AutomationsPage } from './features/phase3/AutomationsPage';
 import { AlertsPage } from './features/phase3/AlertsPage';
+import { McpPage } from './features/phase3/McpPage';
 import { FlowsPage } from './features/flows/FlowsPage';
 
 const rootRoute = createRootRoute({ component: Outlet, notFoundComponent: NotFound });
@@ -269,6 +270,14 @@ const flowsRoute = createRoute({
     return <FlowsPage project={project} />;
   },
 });
+const mcpRoute = createRoute({
+  getParentRoute: () => projectRoute,
+  path: '/mcp',
+  component: function Mcp() {
+    const { project } = projectRoute.useParams();
+    return <McpPage project={project} />;
+  },
+});
 const settingsRoute = createRoute({
   getParentRoute: () => projectRoute,
   path: '/settings',
@@ -309,6 +318,7 @@ const routeTree = rootRoute.addChildren([
     automationsRoute,
     alertsRoute,
     flowsRoute,
+    mcpRoute,
     settingsRoute,
   ]),
 ]);

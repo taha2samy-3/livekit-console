@@ -13,6 +13,7 @@ import type {
   ListViewInput,
   McpPlatformSettings,
   McpStatusDto,
+  ProjectMcpDto,
   SavedViewScope,
 } from '@lkc/shared';
 import { api, projectPath } from '../../lib/api';
@@ -172,7 +173,12 @@ export const usePerformRpc = (p: string, room: string) =>
       ),
   });
 
-// ───── Platform MCP switches (doc/10 §5) ─────
+// ───── Platform & Project MCP (doc/10 §5) ─────
+export const useProjectMcp = (p: string) =>
+  useQuery({
+    queryKey: ['mcp', p],
+    queryFn: () => api<ProjectMcpDto>(projectPath(p, '/mcp')),
+  });
 export const usePlatformMcp = (enabled: boolean) =>
   useQuery({
     queryKey: ['platform', 'mcp'],

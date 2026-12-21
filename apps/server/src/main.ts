@@ -142,6 +142,10 @@ async function main() {
       { enabled: cfg.MCP_ENABLED, writeEnabled: cfg.MCP_WRITE_ENABLED },
       cfg.PUBLIC_URL,
     );
+    const recordings = new RecordingService(db.app, storage, store, audit);
+    const ingress = new IngressService(db.app, livekit, audit);
+    const automations = new AutomationService(db.app, audit);
+    const alerts = new AlertService(db.app, audit);
     const consoleEvents = new ConsoleEventWriter(db.systemPool, log);
     shutdown.unshift(() => consoleEvents.flush());
     const app = await buildApp({
@@ -165,8 +169,8 @@ async function main() {
       media: {
         storage,
         egress,
-        recordings: new RecordingService(db.app, storage, store, audit),
-        ingress: new IngressService(db.app, livekit, audit),
+        recordings,
+        ingress,
         tokens: new TokenService(db.app, livekit, audit),
         webhooks: new WebhookViewerService(db.app, webhooks, audit),
         db: db.app,
@@ -185,8 +189,8 @@ async function main() {
           ),
       },
       phase3: {
-        automations: new AutomationService(db.app, audit),
-        alerts: new AlertService(db.app, audit),
+        automations,
+        alerts,
         channels: new ChannelService(db.app, audit, notifier),
         listViews: new ListViewService(db.app, audit),
         platformSettings,
@@ -204,9 +208,13 @@ async function main() {
           whereIs,
           overview,
           egress,
+          recordings,
+          ingress,
           sip,
           agents,
           wideEvents,
+          automations,
+          alerts,
         },
         audit,
         limiter: new McpRateLimiter(),

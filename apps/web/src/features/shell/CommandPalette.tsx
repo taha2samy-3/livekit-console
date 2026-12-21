@@ -122,10 +122,10 @@ export function CommandPalette({ project, pages }: { project: string; pages: Com
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="hidden h-8 items-center gap-2 rounded border border-border-strong px-2 text-[13px] text-muted hover:text-text sm:inline-flex"
+        className="hidden h-9 items-center gap-2 rounded border border-border-strong px-2.5 text-[13px] text-muted hover:text-text sm:inline-flex"
         aria-keyshortcuts="Control+K Meta+K"
       >
-        <Search aria-hidden className="size-3.5" />
+        <Search aria-hidden className="size-4" />
         {t('palette.open')}
         <kbd className="rounded border border-border px-1 text-[11px]" dir="ltr">
           {t('palette.shortcut')}
