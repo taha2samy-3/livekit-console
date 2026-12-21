@@ -33,6 +33,7 @@ import {
   Settings,
   Workflow,
   Bell,
+  GitBranch,
   type LucideIcon,
 } from 'lucide-react';
 import type { Permission } from '@lkc/shared';
@@ -68,6 +69,7 @@ type NavItem = {
     | '/p/$project/events'
     | '/p/$project/automations'
     | '/p/$project/alerts'
+    | '/p/$project/flows'
     | '/p/$project/settings';
   labelKey: string;
   icon: LucideIcon;
@@ -176,6 +178,12 @@ const NAV: Array<{ groupKey: string; items: NavItem[] }> = [
         labelKey: 'nav.webhooks',
         icon: Webhook,
         permission: 'webhooks:read',
+      },
+      {
+        to: '/p/$project/flows',
+        labelKey: 'nav.flows',
+        icon: GitBranch,
+        permission: 'flows:read',
       },
     ],
   },

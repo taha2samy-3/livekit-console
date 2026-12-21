@@ -20,6 +20,7 @@ const ROUTES = [
   'events',
   'automations',
   'alerts',
+  'flows',
   'settings',
 ];
 

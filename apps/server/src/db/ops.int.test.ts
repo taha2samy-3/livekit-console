@@ -17,6 +17,7 @@ import { startTestPg, type TestPg } from '../test/pg.js';
 import { SipService } from '../services/sip.js';
 import { buildWideEvents, ConsoleEventWriter, WideEventService } from '../services/wideEvents.js';
 import { autoRecordHook, SettingsService } from '../services/settings.js';
+import { FlowService } from '../services/flows.js';
 import { StorageService } from '../services/storage.js';
 import { EgressService } from '../services/egress.js';
 import { TokenService } from '../services/tokens.js';
@@ -453,5 +454,71 @@ describe('OTel export job (P2-13)', () => {
     );
     expect(Number(after.rows[0].f)).toBeGreaterThan(0);
     expect(after.rows[0].e).toMatch(/503/);
+  });
+});
+
+describe('flows & crash-recovery checkpointing (P3-11, ADR-009, ADR-018)', () => {
+  it('isolates projects with RLS, gates publish on validation, and resumes crashed runs safely', async () => {
+    const flows = new FlowService(pg.dbs.app, audit);
+    const created = await flows.create(admin, support, {
+      slug: 'support-intake',
+      name: 'Support Intake',
+    });
+    expect(created.latestVersion).toBe(1);
+    expect(await flows.list(salesAdmin, sales)).toEqual([]);
+
+    const pub = await flows.publish(admin, support, 'support-intake', {
+      version: 1,
+      environment: 'production',
+    });
+    expect(pub).toEqual({ version: 1, environment: 'production' });
+
+    const started = await flows.startRun(admin, support, 'support-intake', {
+      roomName: 'ticket-42',
+      workerId: 'pod-1',
+      initialState: { ticket_id: 'TK-42' },
+    });
+    const cp1 = await flows.recordCheckpoint(admin, support, 'support-intake', started.run.id, {
+      expectedSeq: started.run.seq,
+      workerId: 'pod-1',
+      event: 'node_completed',
+      nodeId: 'collect_issue',
+      nextNodeId: 'create_ticket',
+      statePatch: { issue: 'Audio echo' },
+    });
+    const cp2 = await flows.recordCheckpoint(admin, support, 'support-intake', started.run.id, {
+      expectedSeq: cp1.run.seq,
+      workerId: 'pod-1',
+      event: 'tool_completed',
+      nodeId: 'create_ticket',
+      nextNodeId: 'end',
+      toolResult: { idempotencyKey: 'ticket-TK-42-update', resultSummary: { ok: true } },
+    });
+    await expect(
+      flows.recordCheckpoint(admin, support, 'support-intake', started.run.id, {
+        expectedSeq: cp1.run.seq,
+        workerId: 'pod-stale',
+        event: 'node_failed',
+        nodeId: 'end',
+      }),
+    ).rejects.toMatchObject({ kind: 'conflict' });
+
+    const crashed = await flows.recordCheckpoint(admin, support, 'support-intake', started.run.id, {
+      expectedSeq: cp2.run.seq,
+      workerId: 'pod-1',
+      event: 'node_failed',
+      nodeId: 'end',
+      error: 'OOMKill',
+    });
+    expect(crashed.run.status).toBe('failed');
+
+    const resumed = await flows.resumeRun(admin, support, 'support-intake', started.run.id, {
+      workerId: 'pod-2',
+    });
+    expect(resumed.resume.pinnedVersion).toBe(1);
+    expect(resumed.resume.attempt).toBe(2);
+    expect(resumed.resume.nextNodeId).toBe('end');
+    expect(resumed.resume.variables).toEqual({ ticket_id: 'TK-42', issue: 'Audio echo' });
+    expect(resumed.resume.skipToolNodeIds).toEqual(['create_ticket']);
   });
 });

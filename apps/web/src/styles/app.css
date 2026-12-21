@@ -92,3 +92,18 @@ body {
     forced-color-adjust: auto;
   }
 }
+
+/* Map @xyflow/react variables strictly to semantic design tokens (R7: Light, Dark, Contrast). */
+.lkc-flow {
+  --xy-background-color: var(--surface-2);
+  --xy-background-pattern-dots-color-default: var(--border-strong);
+  --xy-edge-stroke-default: var(--border-strong);
+  --xy-edge-label-color-default: var(--text);
+  --xy-edge-label-background-color-default: var(--surface-1);
+  --xy-controls-button-background-color: var(--surface-1);
+  --xy-controls-button-background-color-hover: var(--accent-subtle);
+  --xy-controls-button-color: var(--text);
+  --xy-controls-button-border-color: var(--border);
+  --xy-minimap-background-color: var(--surface-1);
+  --xy-minimap-mask-background-color: var(--bg);
+}

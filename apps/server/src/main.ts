@@ -39,6 +39,7 @@ import { AutomationEngine, AutomationService } from './services/automations.js';
 import { ListViewService } from './services/listViews.js';
 import { ChannelService, Notifier } from './services/notify.js';
 import { PlatformSettingsService } from './services/platformSettings.js';
+import { FlowService } from './services/flows.js';
 import { loadProjectSettings } from './services/settings.js';
 import { Deprovisioner } from './services/deprovision.js';
 import { KeycloakAdmin } from './auth/keycloakAdmin.js';
@@ -190,6 +191,9 @@ async function main() {
         listViews: new ListViewService(db.app, audit),
         platformSettings,
         rooms: roomService,
+      },
+      flows: {
+        flows: new FlowService(db.app, audit),
       },
       mcp: {
         services: {
