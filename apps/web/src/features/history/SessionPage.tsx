@@ -1,9 +1,10 @@
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
-import { ArrowLeft, Download } from 'lucide-react';
+import { ArrowLeft, Download, ListTree } from 'lucide-react';
 import type { ParticipantKind, SessionDetailDto, SessionParticipantDto } from '@lkc/shared';
 import { EmptyState, ErrorState, Skeleton } from '../../components/ui/states';
 import { formatDateTime } from '../../lib/format';
+import { useCan } from '../../lib/session';
 import { exportUrl, useSession } from './api';
 import { formatSeconds } from './SessionsPage';
 
@@ -51,6 +52,7 @@ function Bars({ s }: { s: SessionDetailDto }) {
 
 export function SessionPage({ project, id }: { project: string; id: string }) {
   const { t, i18n } = useTranslation();
+  const canEvents = useCan('events:read');
   const q = useSession(project, id);
 
   const back = (
@@ -93,6 +95,16 @@ export function SessionPage({ project, id }: { project: string; id: string }) {
           {t('history.peakN', { count: s.peakParticipants })}
         </span>
         <span className="ms-auto flex gap-2">
+          {canEvents ? (
+            <Link
+              to="/p/$project/events"
+              params={{ project }}
+              className="inline-flex h-9 items-center gap-1.5 rounded-[var(--radius-control)] border border-border-strong px-3 hover:bg-accent-subtle"
+            >
+              <ListTree aria-hidden className="size-4" />
+              {t('history.openEvents')}
+            </Link>
+          ) : null}
           {(['csv', 'json'] as const).map((f) => (
             <a
               key={f}

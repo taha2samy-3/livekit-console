@@ -58,6 +58,10 @@ flowchart LR
 - **Immutable versions:** الـ version اللي اتنشرت متتعدلش.
 - **Validation** قبل الـ publish: مفيش nodes مفصولة، وكل variable متعرّف، وكل prompt و credential موجود.
 - **Accessibility:** الـ canvas (React Flow) **لازم** يبقى ليه **List view** بديل (شجرة تتعدّل بالكيبورد) عشان WCAG 2.5.7، واتجاه الـ flow من فوق لتحت (يتجنب مشكلة RTL).
+- **Decided diagram & modeling shape (ADR-018, 2026-12-21 — still deferred):**
+  - **Model:** Hybrid (`Single Prompt` + LiveKit `AgentTask` / `TaskGroup` + `Tools` / `Handoff`), not a rigid freeform node-edge state machine (voice callers backtrack and answer out of order).
+  - **Layout:** Top-to-Bottom (`TB` / `DOWN`) so RTL/LTR does not invert edge direction.
+  - **UI library:** Dual view over one JSON source of truth — keyboard-editable List/Tree editor (default accessible path, WCAG 2.5.7) + **`@xyflow/react`** canvas with **`ELKjs`** layered auto-layout (`Dagre` is acceptable for small linear flows). Rejected: `Rete.js` (heavier data-flow engine boilerplate) and `JointJS` (SVG/BPMN-first, commercial license).
 - **Secrets:** الـ flow بيشاور على اسم credential. والـ worker بياخد القيمة من K8s Secret، **مش** من الـ flow JSON.
 - **SSRF:** HTTP و MCP tools بـ allowlist، و منع private ranges.
 - **Observability:** الـ worker يبعت OTel traces (span لكل block)، و `trace_id` deterministic من `room_sid` (شوف [12 §3.2](12-observability.md)).

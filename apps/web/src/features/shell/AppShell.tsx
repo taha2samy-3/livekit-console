@@ -29,6 +29,8 @@ import {
   Bot,
   ListTree,
   Settings,
+  Workflow,
+  Bell,
   type LucideIcon,
 } from 'lucide-react';
 import type { Permission } from '@lkc/shared';
@@ -42,6 +44,7 @@ import { useRooms } from '../rooms/api';
 import { Button } from '../../components/ui/Button';
 import { ConfirmDialog } from '../../components/ui/Dialog';
 import { StatusBadge } from '../../components/ui/StatusBadge';
+import { ShortcutsSheet } from '../phase3/ShortcutsSheet';
 import { CommandPalette } from './CommandPalette';
 
 type NavItem = {
@@ -61,6 +64,8 @@ type NavItem = {
     | '/p/$project/telephony'
     | '/p/$project/agents'
     | '/p/$project/events'
+    | '/p/$project/automations'
+    | '/p/$project/alerts'
     | '/p/$project/settings';
   labelKey: string;
   icon: LucideIcon;
@@ -186,6 +191,18 @@ const NAV: Array<{ groupKey: string; items: NavItem[] }> = [
         labelKey: 'nav.audit',
         icon: ScrollText,
         permission: 'audit:read',
+      },
+      {
+        to: '/p/$project/automations',
+        labelKey: 'nav.automations',
+        icon: Workflow,
+        permission: 'automations:read',
+      },
+      {
+        to: '/p/$project/alerts',
+        labelKey: 'nav.alerts',
+        icon: Bell,
+        permission: 'alerts:read',
       },
       {
         to: '/p/$project/settings',
@@ -529,6 +546,7 @@ export function AppShell({ project, children }: { project: string; children: Rea
         <ConnectionBadge project={project} />
         <div className="ms-auto flex items-center gap-1">
           <PaletteForProject project={project} />
+          <ShortcutsSheet />
           <PreferencesMenus />
           <UserMenu />
         </div>

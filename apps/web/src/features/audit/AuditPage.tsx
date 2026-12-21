@@ -8,6 +8,7 @@ import { StatusBadge } from '../../components/ui/StatusBadge';
 import { EmptyState, ErrorState, Skeleton } from '../../components/ui/states';
 import { api, projectPath } from '../../lib/api';
 import { formatDateTime } from '../../lib/format';
+import { SavedViewsBar } from '../phase3/SavedViewsBar';
 import { field } from '../history/SessionsPage';
 
 export type AuditFilters = {
@@ -76,6 +77,24 @@ export function AuditPage({ project, filters }: { project: string; filters: Audi
         </span>
       </div>
 
+      <SavedViewsBar
+        project={project}
+        scope="audit"
+        params={{
+          range: filters.range,
+          ...(filters.actor ? { actor: filters.actor } : {}),
+          ...(filters.action ? { action: filters.action } : {}),
+          ...(filters.result ? { result: filters.result } : {}),
+        }}
+        onApply={(p) =>
+          set({
+            range: (p.range as AuditFilters['range']) || '7d',
+            actor: p.actor ?? '',
+            action: p.action ?? '',
+            result: (p.result as AuditFilters['result']) || '',
+          })
+        }
+      />
       <div className="flex flex-wrap items-end gap-3">
         <label className="flex flex-col gap-1 text-[12px] text-muted">
           {t('history.range')}

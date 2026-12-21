@@ -29,6 +29,8 @@ import { TelephonyPage } from './features/ops/TelephonyPage';
 import { AgentsPage } from './features/ops/AgentsPage';
 import { EventLogPage } from './features/ops/EventLogPage';
 import { SettingsPage } from './features/ops/SettingsPage';
+import { AutomationsPage } from './features/phase3/AutomationsPage';
+import { AlertsPage } from './features/phase3/AlertsPage';
 
 const rootRoute = createRootRoute({ component: Outlet, notFoundComponent: NotFound });
 
@@ -242,6 +244,22 @@ const eventsRoute = createRoute({
     return <EventLogPage project={project} />;
   },
 });
+const automationsRoute = createRoute({
+  getParentRoute: () => projectRoute,
+  path: '/automations',
+  component: function Automations() {
+    const { project } = projectRoute.useParams();
+    return <AutomationsPage project={project} />;
+  },
+});
+const alertsRoute = createRoute({
+  getParentRoute: () => projectRoute,
+  path: '/alerts',
+  component: function Alerts() {
+    const { project } = projectRoute.useParams();
+    return <AlertsPage project={project} />;
+  },
+});
 const settingsRoute = createRoute({
   getParentRoute: () => projectRoute,
   path: '/settings',
@@ -279,6 +297,8 @@ const routeTree = rootRoute.addChildren([
     telephonyRoute,
     agentsRoute,
     eventsRoute,
+    automationsRoute,
+    alertsRoute,
     settingsRoute,
   ]),
 ]);

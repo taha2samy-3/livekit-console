@@ -30,7 +30,9 @@
     "telephony": "Telephony & agents",
     "sip": "Telephony",
     "agents": "Agents",
-    "settings": "Project settings"
+    "settings": "Project settings",
+    "automations": "Automations",
+    "alerts": "Alerts"
   },
   "top": {
     "project": "Project",
@@ -214,7 +216,18 @@
     },
     "save": "Save changes",
     "saved": "{name} was updated.",
-    "details": "Details for {name}"
+    "details": "Details for {name}",
+    "moveTitle": "Move or forward participant",
+    "destRoom": "Destination room",
+    "moveMode": "Action",
+    "modeMove": "Move",
+    "modeForward": "Forward",
+    "moved": "Participant moved to {room}",
+    "forwarded": "Participant forwarded to {room}",
+    "rpcTitle": "Call RPC",
+    "rpcMethod": "Method",
+    "rpcPayload": "Payload",
+    "rpcSend": "Send RPC"
   },
   "history": {
     "title": "Sessions",
@@ -268,7 +281,8 @@
       "participant.aborted": "{who} connection aborted",
       "track.published": "{who} published {source}",
       "track.unpublished": "{who} unpublished {source}"
-    }
+    },
+    "openEvents": "Open Event Log"
   },
   "whereis": {
     "title": "Where is…",
@@ -422,6 +436,18 @@
       "failures": "Failures",
       "healthy": "OK",
       "failuresValue": "{n} · {error}"
+    },
+    "mcp": {
+      "title": "MCP Server",
+      "active": "MCP active",
+      "off": "MCP off",
+      "writesActive": "Write tools enabled",
+      "writesOff": "Read-only mode",
+      "envDisabled": "Disabled by deployment environment (MCP_ENABLED=false). This switch can only turn off what the environment allows.",
+      "endpoint": "MCP endpoint",
+      "metadata": "OAuth metadata URL",
+      "allow": "Allow MCP requests",
+      "allowWrite": "Allow MCP write tools"
     }
   },
   "media": {
@@ -952,6 +978,137 @@
     "reexportFrom": "Re-export from",
     "reexportHint": "Sends this project's data again from that time.",
     "reexport": "Re-export",
-    "reexportQueued": "Re-export started"
+    "reexportQueued": "Re-export started",
+    "mcp": {
+      "title": "MCP access",
+      "allowed": "Allow MCP clients to access this project",
+      "writeAllowed": "Allow MCP write tools in this project",
+      "hint": "Subject to deployment env vars and the platform MCP switch."
+    }
+  },
+  "views": {
+    "label": "Saved views",
+    "save": "Save view",
+    "saveTitle": "Save current filters",
+    "name": "View name",
+    "saved": "View saved",
+    "deleted": "View deleted",
+    "delete": "Delete view {name}"
+  },
+  "shortcuts": {
+    "title": "Keyboard shortcuts",
+    "palette": "Open command palette",
+    "open": "Show keyboard shortcuts",
+    "close": "Close dialog or sheet",
+    "navigate": "Move through palette results",
+    "select": "Run selected command"
+  },
+  "automations": {
+    "title": "Automations",
+    "new": "New automation",
+    "newTitle": "Create automation",
+    "edit": "Edit automation",
+    "editTitle": "Edit automation",
+    "emptyTitle": "No automations yet",
+    "emptyBody": "Automate recording, agent dispatch, room actions, or notifications on events or schedules.",
+    "enabled": "Enabled",
+    "disabled": "Disabled",
+    "saved": "Automation saved",
+    "deleted": "Automation deleted",
+    "deleteTitle": "Delete automation",
+    "deleteBody": "Delete \"{name}\"? Its run history will also be removed.",
+    "runs": "Runs",
+    "runsTitle": "Runs for {name}",
+    "noRuns": "No runs recorded yet",
+    "triggerType": "Trigger type",
+    "triggerEvent": "Webhook event",
+    "triggerSchedule": "Schedule (cron)",
+    "event": "Event",
+    "cron": "Cron expression",
+    "cronHint": "Five fields (UTC): minute hour day month weekday",
+    "conditions": "Conditions",
+    "field": "Field",
+    "op": "Operator",
+    "value": "Value",
+    "addCondition": "Add condition",
+    "actionType": "Action type",
+    "addAction": "Add action",
+    "agentName": "Agent name",
+    "roomOptional": "Room (optional for event triggers)",
+    "message": "Message",
+    "col": {
+      "name": "Name",
+      "trigger": "Trigger",
+      "actions": "Actions",
+      "state": "State",
+      "lastRun": "Last run",
+      "ops": "Actions"
+    },
+    "actionTypes": {
+      "start_egress": "Start egress",
+      "dispatch_agent": "Dispatch agent",
+      "end_room": "End room",
+      "remove_participant": "Remove participant",
+      "notify": "Notify channel"
+    }
+  },
+  "alerts": {
+    "title": "Alerts & Channels",
+    "newRule": "New alert rule",
+    "editRule": "Edit alert rule",
+    "emptyRules": "No alert rules",
+    "emptyRulesBody": "Create rules for conditions without metrics, such as stalled webhooks or agent health.",
+    "emptyHistory": "No alert transitions yet",
+    "newChannel": "New channel",
+    "noChannels": "No notification channels configured",
+    "noChannelsBody": "Add a webhook, Slack secret ref, or email list to receive alerts.",
+    "channel": "Channel",
+    "channelType": "Channel type",
+    "target": "Target",
+    "recipients": "Recipients",
+    "recipientsHint": "One email per line or comma-separated",
+    "urlRef": "Secret ref",
+    "urlRefHint": "Environment variable or mounted secret name (e.g. ALERTS_SLACK_URL)",
+    "windowMinutes": "Window (minutes)",
+    "thresholdFmt": "{threshold} {unit} / {minutes}m",
+    "message": "Message",
+    "test": "Send test",
+    "testOk": "Test notification sent",
+    "deleted": "Deleted",
+    "deleteRuleTitle": "Delete alert rule",
+    "deleteChannelTitle": "Delete channel",
+    "deleteBody": "Delete \"{name}\"?",
+    "tabs": {
+      "rules": "Rules",
+      "history": "History",
+      "channels": "Channels"
+    },
+    "states": {
+      "ok": "OK",
+      "firing": "Firing"
+    },
+    "col": {
+      "name": "Name",
+      "kind": "Condition",
+      "threshold": "Threshold",
+      "state": "State",
+      "lastValue": "Last value",
+      "ops": "Actions"
+    },
+    "kinds": {
+      "webhooks_stalled": "Webhooks stalled",
+      "webhook_verify_failures": "Webhook verify failures",
+      "egress_failures": "Egress failures",
+      "sip_failure_rate": "SIP failure rate",
+      "participant_aborts": "Participant aborts",
+      "deprovision_lag": "Deprovision lag",
+      "otel_export_lag": "OTel export lag",
+      "agent_unhealthy": "Unhealthy agents"
+    },
+    "channelTypes": {
+      "webhook": "Webhook",
+      "slack": "Slack",
+      "email": "Email"
+    }
   }
 }

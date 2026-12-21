@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from '@tanstack/react-router';
+import { Link, useNavigate } from '@tanstack/react-router';
 import { CircleDot, RotateCcw, Square, Trash2 } from 'lucide-react';
 import { EGRESS_TYPES, ENCODING_PRESETS, type EgressDto } from '@lkc/shared';
 import { Button } from '../../components/ui/Button';
@@ -11,6 +11,7 @@ import { EmptyState, ErrorState, Skeleton } from '../../components/ui/states';
 import { useToast } from '../../components/ui/Toaster';
 import { formatDateTime } from '../../lib/format';
 import { useCan } from '../../lib/session';
+import { SavedViewsBar } from '../phase3/SavedViewsBar';
 import {
   useCreatePreset,
   useDeletePreset,
@@ -42,6 +43,7 @@ export function egressStatus(s: string): Status {
 /** doc/06 §2.6 Egress: active and history, the start wizard, presets. */
 export function EgressPage({ project, tab }: { project: string; tab: 'active' | 'ended' }) {
   const { t } = useTranslation();
+  const navigate = useNavigate();
   const canWrite = useCan('egress:write');
   const [startOpen, setStartOpen] = useState(false);
   const q = useEgress(project, tab);
@@ -56,6 +58,19 @@ export function EgressPage({ project, tab }: { project: string; tab: 'active' | 
           </Button>
         ) : null}
       </PageHeader>
+      <SavedViewsBar
+        project={project}
+        scope="egress"
+        params={{ tab }}
+        onApply={(p) =>
+          void navigate({
+            to: '/p/$project/egress',
+            params: { project },
+            search: { tab: p.tab === 'ended' ? 'ended' : 'active' },
+            replace: true,
+          })
+        }
+      />
 
       <nav aria-label={t('egress.tabs')} className="flex gap-1 border-b border-border">
         {(['active', 'ended'] as const).map((k) => (

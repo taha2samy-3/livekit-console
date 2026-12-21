@@ -59,6 +59,14 @@ body {
 [data-theme='contrast'] * {
   border-width: var(--border-width, 1px);
 }
+[data-theme='contrast'] :focus-visible {
+  outline-width: 3px;
+  outline-offset: 2px;
+}
+[data-theme='contrast'] a {
+  text-decoration-line: underline;
+  text-underline-offset: 3px;
+}
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

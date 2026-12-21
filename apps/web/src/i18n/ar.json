@@ -30,7 +30,9 @@
     "telephony": "الاتصالات والـ agents",
     "sip": "الاتصالات",
     "agents": "الـ Agents",
-    "settings": "إعدادات المشروع"
+    "settings": "إعدادات المشروع",
+    "automations": "الأتمتة",
+    "alerts": "التنبيهات"
   },
   "top": {
     "project": "المشروع",
@@ -214,7 +216,18 @@
     },
     "save": "حفظ التغييرات",
     "saved": "{name} اتعدّل.",
-    "details": "تفاصيل {name}"
+    "details": "تفاصيل {name}",
+    "moveTitle": "نقل أو تحويل المشارك",
+    "destRoom": "الغرفة الهدف",
+    "moveMode": "الإجراء",
+    "modeMove": "نقل",
+    "modeForward": "تحويل",
+    "moved": "تم نقل المشارك إلى {room}",
+    "forwarded": "تم تحويل المشارك إلى {room}",
+    "rpcTitle": "استدعاء RPC",
+    "rpcMethod": "الطريقة (Method)",
+    "rpcPayload": "البيانات (Payload)",
+    "rpcSend": "إرسال RPC"
   },
   "history": {
     "title": "الجلسات",
@@ -268,7 +281,8 @@
       "participant.aborted": "انقطع اتصال {who}",
       "track.published": "نشر {who} المصدر {source}",
       "track.unpublished": "أوقف {who} نشر {source}"
-    }
+    },
+    "openEvents": "فتح سجل الأحداث"
   },
   "whereis": {
     "title": "فين فلان؟",
@@ -422,6 +436,18 @@
       "failures": "الأخطاء",
       "healthy": "تمام",
       "failuresValue": "{n} · {error}"
+    },
+    "mcp": {
+      "title": "خادم MCP",
+      "active": "MCP يعمل",
+      "off": "MCP متوقف",
+      "writesActive": "أدوات الكتابة مفعّلة",
+      "writesOff": "قراءة فقط",
+      "envDisabled": "متوقف من إعدادات النشر (MCP_ENABLED=false). هذا المفتاح يقدر يقفل المسموح فقط.",
+      "endpoint": "عنوان MCP",
+      "metadata": "رابط بيانات OAuth",
+      "allow": "السماح بطلبات MCP",
+      "allowWrite": "السماح بأدوات الكتابة في MCP"
     }
   },
   "media": {
@@ -952,6 +978,137 @@
     "reexportFrom": "أعد التصدير من",
     "reexportHint": "بيبعت بيانات المشروع تاني من الوقت ده.",
     "reexport": "أعد التصدير",
-    "reexportQueued": "إعادة التصدير بدأت"
+    "reexportQueued": "إعادة التصدير بدأت",
+    "mcp": {
+      "title": "الوصول عبر MCP",
+      "allowed": "السماح لعملاء MCP بالوصول للمشروع ده",
+      "writeAllowed": "السماح بأدوات الكتابة عبر MCP في المشروع ده",
+      "hint": "خاضع لمتغيرات النشر ومفتاح MCP على مستوى المنصة."
+    }
+  },
+  "views": {
+    "label": "الفلاتر المحفوظة",
+    "save": "حفظ الفلتر",
+    "saveTitle": "حفظ الفلاتر الحالية",
+    "name": "اسم الفلتر",
+    "saved": "تم حفظ الفلتر",
+    "deleted": "تم حذف الفلتر",
+    "delete": "حذف الفلتر {name}"
+  },
+  "shortcuts": {
+    "title": "اختصارات لوحة المفاتيح",
+    "palette": "فتح لوحة الأوامر",
+    "open": "عرض اختصارات لوحة المفاتيح",
+    "close": "إغلاق النافذة",
+    "navigate": "التنقل في النتائج",
+    "select": "تنفيذ الأمر المحدد"
+  },
+  "automations": {
+    "title": "الأتمتة",
+    "new": "أتمتة جديدة",
+    "newTitle": "إنشاء أتمتة",
+    "edit": "تعديل الأتمتة",
+    "editTitle": "تعديل الأتمتة",
+    "emptyTitle": "مفيش أتمتة لسه",
+    "emptyBody": "أتمت التسجيل أو إرسال agent أو أفعال الغرف أو الإشعارات بناءً على الأحداث أو الجدولة.",
+    "enabled": "مفعّل",
+    "disabled": "متوقف",
+    "saved": "تم حفظ الأتمتة",
+    "deleted": "تم حذف الأتمتة",
+    "deleteTitle": "حذف الأتمتة",
+    "deleteBody": "حذف \"{name}\"؟ سجل التشغيل هيتمسح كمان.",
+    "runs": "السجل",
+    "runsTitle": "تشغيلات {name}",
+    "noRuns": "مفيش تشغيلات مسجلة لسه",
+    "triggerType": "نوع المشغّل",
+    "triggerEvent": "حدث Webhook",
+    "triggerSchedule": "جدولة (cron)",
+    "event": "الحدث",
+    "cron": "تعبير Cron",
+    "cronHint": "5 خانات (UTC): دقيقة ساعة يوم شهر يوم-الأسبوع",
+    "conditions": "الشروط",
+    "field": "الحقل",
+    "op": "المقارنة",
+    "value": "القيمة",
+    "addCondition": "إضافة شرط",
+    "actionType": "نوع الإجراء",
+    "addAction": "إضافة إجراء",
+    "agentName": "اسم الـ Agent",
+    "roomOptional": "الغرفة (اختياري للأحداث)",
+    "message": "الرسالة",
+    "col": {
+      "name": "الاسم",
+      "trigger": "المشغّل",
+      "actions": "الإجراءات",
+      "state": "الحالة",
+      "lastRun": "آخر تشغيل",
+      "ops": "العمليات"
+    },
+    "actionTypes": {
+      "start_egress": "بدء تسجيل/بث",
+      "dispatch_agent": "إرسال agent",
+      "end_room": "إنهاء الغرفة",
+      "remove_participant": "إخراج مشارك",
+      "notify": "إرسال إشعار"
+    }
+  },
+  "alerts": {
+    "title": "التنبيهات والقنوات",
+    "newRule": "قاعدة تنبيه جديدة",
+    "editRule": "تعديل قاعدة التنبيه",
+    "emptyRules": "مفيش قواعد تنبيه",
+    "emptyRulesBody": "اعمل قواعد للحالات اللي ملهاش metric، زي توقف الـ webhooks أو صحة الـ agents.",
+    "emptyHistory": "مفيش تغييرات تنبيه لسه",
+    "newChannel": "قناة جديدة",
+    "noChannels": "مفيش قنوات إشعارات",
+    "noChannelsBody": "أضف webhook أو مرجع Slack أو قائمة إيميلات لاستقبال التنبيهات.",
+    "channel": "القناة",
+    "channelType": "نوع القناة",
+    "target": "الهدف",
+    "recipients": "المستلمين",
+    "recipientsHint": "إيميل في كل سطر أو مفصول بفاصلة",
+    "urlRef": "مرجع الـ Secret",
+    "urlRefHint": "اسم متغير البيئة أو ملف الـ Secret (مثال: ALERTS_SLACK_URL)",
+    "windowMinutes": "النافذة (دقائق)",
+    "thresholdFmt": "{threshold} {unit} / {minutes} د",
+    "message": "الرسالة",
+    "test": "إرسال اختبار",
+    "testOk": "تم إرسال رسالة الاختبار",
+    "deleted": "تم الحذف",
+    "deleteRuleTitle": "حذف قاعدة التنبيه",
+    "deleteChannelTitle": "حذف القناة",
+    "deleteBody": "حذف \"{name}\"؟",
+    "tabs": {
+      "rules": "القواعد",
+      "history": "السجل",
+      "channels": "القنوات"
+    },
+    "states": {
+      "ok": "سليم",
+      "firing": "نشط"
+    },
+    "col": {
+      "name": "الاسم",
+      "kind": "الحالة",
+      "threshold": "الحد",
+      "state": "الوضع",
+      "lastValue": "آخر قيمة",
+      "ops": "العمليات"
+    },
+    "kinds": {
+      "webhooks_stalled": "توقف الـ webhooks",
+      "webhook_verify_failures": "فشل تحقق الـ webhook",
+      "egress_failures": "فشل الـ egress",
+      "sip_failure_rate": "نسبة فشل SIP",
+      "participant_aborts": "انقطاع المشاركين",
+      "deprovision_lag": "تأخر الإزالة",
+      "otel_export_lag": "تأخر تصدير OTel",
+      "agent_unhealthy": "agents غير سليمة"
+    },
+    "channelTypes": {
+      "webhook": "Webhook",
+      "slack": "Slack",
+      "email": "بريد إلكتروني"
+    }
   }
 }

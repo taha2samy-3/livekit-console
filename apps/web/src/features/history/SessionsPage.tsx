@@ -4,6 +4,7 @@ import { Button } from '../../components/ui/Button';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { EmptyState, ErrorState, Skeleton } from '../../components/ui/states';
 import { formatDateTime } from '../../lib/format';
+import { SavedViewsBar } from '../phase3/SavedViewsBar';
 import { useSessions, type SessionFilters } from './api';
 
 export const field =
@@ -34,6 +35,24 @@ export function SessionsPage({ project, filters }: { project: string; filters: S
   return (
     <div className="flex flex-col gap-4">
       <h1 className="text-[24px] font-semibold">{t('history.title')}</h1>
+      <SavedViewsBar
+        project={project}
+        scope="sessions"
+        params={{
+          range: filters.range,
+          ...(filters.room ? { room: filters.room } : {}),
+          ...(filters.identity ? { identity: filters.identity } : {}),
+          ...(filters.has ? { has: filters.has } : {}),
+        }}
+        onApply={(p) =>
+          set({
+            range: (p.range as SessionFilters['range']) || '7d',
+            room: p.room ?? '',
+            identity: p.identity ?? '',
+            has: (p.has as SessionFilters['has']) || '',
+          })
+        }
+      />
 
       <div className="flex flex-wrap items-end gap-3">
         <label className="flex flex-col gap-1 text-[12px] text-muted">

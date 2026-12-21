@@ -8,6 +8,7 @@ import { StatusBadge } from '../../components/ui/StatusBadge';
 import { useToast } from '../../components/ui/Toaster';
 import { formatDateTime } from '../../lib/format';
 import { useCan } from '../../lib/session';
+import { useFeatures, useMoveParticipant, usePerformRpc } from '../phase3/api';
 import { useUpdateParticipant } from './api';
 import {
   buildUpdate,
@@ -249,6 +250,164 @@ function DrawerBody({ project, room, p }: { project: string; room: string; p: Pa
           </Field>
         </dl>
       )}
+      {canWrite ? (
+        <AdvancedParticipantActions project={project} room={room} identity={p.identity} />
+      ) : null}
+    </div>
+  );
+}
+
+/** P3-08: Move / Forward and RPC, shown only when enabled by server feature flags. */
+function AdvancedParticipantActions({
+  project,
+  room,
+  identity,
+}: {
+  project: string;
+  room: string;
+  identity: string;
+}) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const features = useFeatures();
+  const move = useMoveParticipant(project, room);
+  const rpc = usePerformRpc(project, room);
+  const [dest, setDest] = useState('');
+  const [mode, setMode] = useState<'move' | 'forward'>('move');
+  const [method, setMethod] = useState('');
+  const [payload, setPayload] = useState('');
+  const [rpcResult, setRpcResult] = useState<string | null>(null);
+  const ids = { dest: useId(), mode: useId(), method: useId(), payload: useId() };
+
+  const showMove = features.data?.participantMove === true;
+  const showRpc = features.data?.participantRpc === true;
+  if (!showMove && !showRpc) return null;
+
+  return (
+    <div className="flex flex-col gap-5 border-t border-border pt-4">
+      {showMove ? (
+        <form
+          className="flex flex-col gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!dest.trim()) return;
+            move.mutate(
+              { identity, destinationRoom: dest.trim(), mode },
+              {
+                onSuccess: () => {
+                  toast.success(
+                    t(mode === 'move' ? 'participant.moved' : 'participant.forwarded', {
+                      room: dest.trim(),
+                    }),
+                  );
+                  setDest('');
+                },
+                onError: (err) => toast.error(err),
+              },
+            );
+          }}
+        >
+          <h3 className="font-semibold">{t('participant.moveTitle')}</h3>
+          <div className="grid gap-2 sm:grid-cols-2">
+            <div className="flex flex-col gap-1">
+              <label htmlFor={ids.dest} className="text-[12px] text-muted">
+                {t('participant.destRoom')}
+              </label>
+              <input
+                id={ids.dest}
+                dir="ltr"
+                className={input}
+                value={dest}
+                onChange={(e) => setDest(e.target.value)}
+              />
+            </div>
+            <div className="flex flex-col gap-1">
+              <label htmlFor={ids.mode} className="text-[12px] text-muted">
+                {t('participant.moveMode')}
+              </label>
+              <select
+                id={ids.mode}
+                className={input}
+                value={mode}
+                onChange={(e) => setMode(e.target.value as 'move' | 'forward')}
+              >
+                <option value="move">{t('participant.modeMove')}</option>
+                <option value="forward">{t('participant.modeForward')}</option>
+              </select>
+            </div>
+          </div>
+          <Button
+            type="submit"
+            className="self-start"
+            loading={move.isPending}
+            disabled={!dest.trim()}
+          >
+            {t(mode === 'move' ? 'participant.modeMove' : 'participant.modeForward')}
+          </Button>
+        </form>
+      ) : null}
+
+      {showRpc ? (
+        <form
+          className="flex flex-col gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!method.trim()) return;
+            setRpcResult(null);
+            rpc.mutate(
+              { identity, method: method.trim(), payload, responseTimeoutMs: 10_000 },
+              {
+                onSuccess: (r) => setRpcResult(r.payload),
+                onError: (err) => toast.error(err),
+              },
+            );
+          }}
+        >
+          <h3 className="font-semibold">{t('participant.rpcTitle')}</h3>
+          <div className="flex flex-col gap-1">
+            <label htmlFor={ids.method} className="text-[12px] text-muted">
+              {t('participant.rpcMethod')}
+            </label>
+            <input
+              id={ids.method}
+              dir="ltr"
+              className={input}
+              value={method}
+              onChange={(e) => setMethod(e.target.value)}
+            />
+          </div>
+          <div className="flex flex-col gap-1">
+            <label htmlFor={ids.payload} className="text-[12px] text-muted">
+              {t('participant.rpcPayload')}
+            </label>
+            <textarea
+              id={ids.payload}
+              dir="ltr"
+              rows={2}
+              className={area}
+              value={payload}
+              onChange={(e) => setPayload(e.target.value)}
+            />
+          </div>
+          <Button
+            type="submit"
+            className="self-start"
+            loading={rpc.isPending}
+            disabled={!method.trim()}
+          >
+            {t('participant.rpcSend')}
+          </Button>
+          {rpcResult !== null ? (
+            <pre
+              dir="ltr"
+              role="status"
+              className="overflow-auto rounded border border-border bg-surface-2 p-2 font-mono text-[12px]"
+            >
+              {rpcResult}
+            </pre>
+          ) : null}
+        </form>
+      ) : null}
     </div>
   );
 }
