@@ -40,12 +40,29 @@ securityContext:
 - { name: CONNECTIONS_BOOTSTRAP, value: /config/connections.yaml }
 - { name: SECRETS_DIR, value: /secrets }
 - { name: NODE_ENV, value: production }
+- { name: MCP_ENABLED, value: {{ .Values.mcp.enabled | quote }} }
+- { name: MCP_WRITE_ENABLED, value: {{ .Values.mcp.writeEnabled | quote }} }
+- { name: FEATURE_PARTICIPANT_MOVE, value: {{ .Values.features.participantMove | quote }} }
+- { name: FEATURE_PARTICIPANT_RPC, value: {{ .Values.features.participantRpc | quote }} }
+- { name: ALERTS_EMAIL_FROM, value: {{ .Values.alerts.emailFrom | quote }} }
 {{- with .Values.otel.endpoint }}
 - { name: OTEL_EXPORTER_OTLP_ENDPOINT, value: {{ . | quote }} }
 - { name: OTEL_EXPORTER_OTLP_PROTOCOL, value: http/protobuf }
 - { name: OTEL_TRACES_SAMPLER, value: parentbased_traceidratio }
 - { name: OTEL_TRACES_SAMPLER_ARG, value: {{ $.Values.otel.samplerArg | quote }} }
 - { name: OTEL_RESOURCE_ATTRIBUTES, value: "deployment.environment.name={{ $.Values.otel.environment }}" }
+{{- end }}
+{{- if .Values.secrets.smtp.name }}
+- name: SMTP_URL
+  valueFrom: { secretKeyRef: { name: {{ .Values.secrets.smtp.name }}, key: {{ .Values.secrets.smtp.key }} } }
+{{- end }}
+{{- if .Values.secrets.otelPii.name }}
+- name: OTEL_PII_KEY
+  valueFrom: { secretKeyRef: { name: {{ .Values.secrets.otelPii.name }}, key: {{ .Values.secrets.otelPii.key }} } }
+{{- end }}
+{{- if .Values.secrets.keycloakEvents.name }}
+- name: KEYCLOAK_EVENTS_SECRET
+  valueFrom: { secretKeyRef: { name: {{ .Values.secrets.keycloakEvents.name }}, key: {{ .Values.secrets.keycloakEvents.key }} } }
 {{- end }}
 - name: OIDC_CLIENT_SECRET
   valueFrom: { secretKeyRef: { name: {{ .Values.secrets.oidc.name }}, key: {{ .Values.secrets.oidc.key }} } }
@@ -59,11 +76,11 @@ securityContext:
   valueFrom: { secretKeyRef: { name: {{ .Values.secrets.db.name }}, key: DATABASE_URL_JOBS } }
 {{- end -}}
 
-{{/* Mounts for the connections file and LiveKit API secrets. */}}
+{{/* Mounts for the connections file and secret files (LiveKit API, storage, alert webhooks). */}}
 {{- define "lkc.volumeMounts" -}}
 - { name: connections, mountPath: /config, readOnly: true }
 - { name: tmp, mountPath: /tmp }
-{{- if .Values.secrets.livekit }}
+{{- if or .Values.secrets.livekit .Values.secrets.extra }}
 - { name: lk-secrets, mountPath: /secrets, readOnly: true }
 {{- end }}
 {{- end -}}
@@ -73,11 +90,16 @@ securityContext:
   configMap: { name: {{ .Release.Name }}-connections }
 - name: tmp
   emptyDir: {}
-{{- if .Values.secrets.livekit }}
+{{- if or .Values.secrets.livekit .Values.secrets.extra }}
 - name: lk-secrets
   projected:
     sources:
     {{- range .Values.secrets.livekit }}
+    - secret:
+        name: {{ .secretName }}
+        items: [ { key: {{ .key }}, path: {{ .ref }} } ]
+    {{- end }}
+    {{- range .Values.secrets.extra }}
     - secret:
         name: {{ .secretName }}
         items: [ { key: {{ .key }}, path: {{ .ref }} } ]
