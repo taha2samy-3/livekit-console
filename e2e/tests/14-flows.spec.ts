@@ -99,6 +99,6 @@ test('14. flows create, diagram view, publish, crash checkpoint and resume', asy
   // Clean up flow.
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Delete' }).first().click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click();
   await expect(page.getByRole('button', { name: new RegExp(name) })).toBeHidden();
 });

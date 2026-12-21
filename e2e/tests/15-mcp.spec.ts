@@ -10,7 +10,7 @@ test('15. mcp page guide, endpoints and role filtering', async ({ browser }) => 
 
   // Status badges and public discovery URLs are shown.
   await expect(page.getByText('MCP active')).toBeVisible();
-  await expect(page.getByText('Streamable HTTP endpoint')).toBeVisible();
+  await expect(page.getByText('Streamable HTTP endpoint', { exact: true })).toBeVisible();
   await expect(page.getByText(/oauth-protected-resource/).first()).toBeVisible();
 
   // Switch between setup guide tabs.

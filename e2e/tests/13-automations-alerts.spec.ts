@@ -31,7 +31,7 @@ test('13. automations and alerts lifecycle', async ({ page }) => {
 
   // Clean up automation.
   await autoRow.getByRole('button', { name: 'Delete' }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click();
   await expect(page.getByText(autoName)).toBeHidden();
 
   // ── Alerts & Channels ──
@@ -48,7 +48,7 @@ test('13. automations and alerts lifecycle', async ({ page }) => {
   // Clean up alert rule.
   const ruleRow = page.getByRole('row', { name: new RegExp(ruleName) });
   await ruleRow.getByRole('button', { name: 'Delete' }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click();
   await expect(page.getByText(ruleName)).toBeHidden();
 
   // Channels tab: create + delete webhook channel (secret ref only, never raw URL).
@@ -62,7 +62,7 @@ test('13. automations and alerts lifecycle', async ({ page }) => {
 
   const chRow = page.getByRole('row', { name: new RegExp(channelName) });
   await chRow.getByRole('button', { name: 'Delete' }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click();
   await expect(page.getByText(channelName)).toBeHidden();
 
   // History tab loads cleanly.
