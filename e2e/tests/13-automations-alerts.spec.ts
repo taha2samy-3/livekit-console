@@ -32,7 +32,7 @@ test('13. automations and alerts lifecycle', async ({ page }) => {
   // Clean up automation.
   await autoRow.getByRole('button', { name: 'Delete' }).click();
   await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click();
-  await expect(page.getByText(autoName)).toBeHidden();
+  await expect(autoRow).toBeHidden();
 
   // ── Alerts & Channels ──
   await page.goto(`/p/${PROJECT}/alerts`);
@@ -49,7 +49,7 @@ test('13. automations and alerts lifecycle', async ({ page }) => {
   const ruleRow = page.getByRole('row', { name: new RegExp(ruleName) });
   await ruleRow.getByRole('button', { name: 'Delete' }).click();
   await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click();
-  await expect(page.getByText(ruleName)).toBeHidden();
+  await expect(ruleRow).toBeHidden();
 
   // Channels tab: create + delete webhook channel (secret ref only, never raw URL).
   await page.getByRole('tab', { name: 'Channels' }).click();
@@ -63,7 +63,7 @@ test('13. automations and alerts lifecycle', async ({ page }) => {
   const chRow = page.getByRole('row', { name: new RegExp(channelName) });
   await chRow.getByRole('button', { name: 'Delete' }).click();
   await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click();
-  await expect(page.getByText(channelName)).toBeHidden();
+  await expect(chRow).toBeHidden();
 
   // History tab loads cleanly.
   await page.getByRole('tab', { name: 'History' }).click();
