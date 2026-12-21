@@ -14,6 +14,8 @@ import {
   LayoutGrid,
   LogOut,
   Menu,
+  Moon,
+  Sun,
   CircleDot,
   Film,
   Radio,
@@ -285,8 +287,31 @@ function ConnectionBadge({ project }: { project: string }) {
 function PreferencesMenus() {
   const { t, i18n } = useTranslation();
   const [theme, setTheme] = useState<ThemePref>(getThemePref);
+  const resolvedDark =
+    theme === 'dark' ||
+    (theme === 'system' &&
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-color-scheme: dark)').matches);
+  const toggleLightDark = () => {
+    const next: ThemePref = resolvedDark ? 'light' : 'dark';
+    setThemePref(next);
+    setTheme(next);
+  };
   return (
     <>
+      <Button
+        variant="ghost"
+        size="icon"
+        aria-label={resolvedDark ? t('theme.switchLight') : t('theme.switchDark')}
+        title={resolvedDark ? t('theme.switchLight') : t('theme.switchDark')}
+        onClick={toggleLightDark}
+      >
+        {resolvedDark ? (
+          <Sun aria-hidden className="size-4" />
+        ) : (
+          <Moon aria-hidden className="size-4" />
+        )}
+      </Button>
       <DropdownMenu.Root>
         <DropdownMenu.Trigger asChild>
           <Button variant="ghost" size="icon" aria-label={t('top.language')}>
@@ -440,7 +465,7 @@ function Sidebar({ project, collapsed }: { project: string; collapsed: boolean }
                     params={{ project }}
                     aria-label={collapsed ? t(i.labelKey) : undefined}
                     title={collapsed ? t(i.labelKey) : undefined}
-                    className="flex h-9 items-center gap-2 rounded-[var(--radius-control)] px-2 text-text hover:bg-accent-subtle data-[status=active]:bg-accent-subtle data-[status=active]:font-medium data-[status=active]:text-accent"
+                    className="relative flex h-8 items-center gap-2 rounded-[var(--radius-control)] px-2 text-[13.5px] text-text transition-colors duration-100 hover:bg-surface-2 data-[status=active]:bg-surface-2 data-[status=active]:font-medium data-[status=active]:text-accent data-[status=active]:before:absolute data-[status=active]:before:inset-y-1.5 data-[status=active]:before:start-0 data-[status=active]:before:w-0.5 data-[status=active]:before:rounded-full data-[status=active]:before:bg-accent"
                   >
                     <i.icon aria-hidden className="size-4 shrink-0" />
                     {!collapsed ? (
@@ -529,7 +554,7 @@ export function AppShell({ project, children }: { project: string; children: Rea
       >
         {t('app.skipToContent')}
       </a>
-      <header className="sticky top-0 z-40 flex h-14 items-center gap-3 border-b border-border bg-surface-1 px-3">
+      <header className="sticky top-0 z-40 flex h-13 items-center gap-3 border-b border-border bg-surface-1 px-4">
         <Button
           variant="ghost"
           size="icon"
@@ -562,7 +587,7 @@ export function AppShell({ project, children }: { project: string; children: Rea
       ) : null}
       <div className="flex flex-1">
         <aside
-          className={`${mobileOpen ? 'block' : 'hidden'} md:block shrink-0 border-e border-border bg-surface-1 ${collapsed ? 'md:w-16' : 'md:w-60'}`}
+          className={`${mobileOpen ? 'block' : 'hidden'} md:block shrink-0 border-e border-border bg-surface-1 ${collapsed ? 'md:w-14' : 'md:w-60'}`}
         >
           <Sidebar project={project} collapsed={collapsed} />
           <div className="hidden p-3 md:block">
@@ -581,8 +606,8 @@ export function AppShell({ project, children }: { project: string; children: Rea
             </Button>
           </div>
         </aside>
-        <main id="main" tabIndex={-1} className="min-w-0 flex-1 p-4 md:p-6">
-          {children}
+        <main id="main" tabIndex={-1} className="min-w-0 flex-1 bg-bg p-4 md:p-6">
+          <div className="mx-auto w-full max-w-[90rem]">{children}</div>
         </main>
       </div>
       <SessionExpiryWarning />

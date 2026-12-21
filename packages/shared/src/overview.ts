@@ -5,6 +5,22 @@ export const seriesQuerySchema = z.object({
 });
 export type SeriesRange = z.infer<typeof seriesQuerySchema>['range'];
 
+export type OverviewMetrics24h = {
+  connectionsTotal: number;
+  connectionsAborted: number;
+  /** 0..100 percentage, rounded to 1 decimal place. */
+  abortRate: number;
+  connectionMinutes: number;
+  medianDurationSec: number | null;
+  p95DurationSec: number | null;
+  egressSucceeded: number;
+  egressFailed: number;
+  sipCallsTotal: number;
+  sipCallsFailed: number;
+  participantMix: Record<'standard' | 'agent' | 'sip' | 'ingress' | 'egress', number>;
+  disconnectReasons: Array<{ reason: string; count: number }>;
+};
+
 export type OverviewDto = {
   kpis: {
     liveRooms: number;
@@ -26,6 +42,8 @@ export type OverviewDto = {
     room: string | null;
     identity: string | null;
   }>;
+  /** Project-scoped 24h Tier A analytics computed from Postgres history tables (no Prometheus). */
+  metrics24h?: OverviewMetrics24h;
 };
 
 export type SeriesDto = { range: SeriesRange; points: Array<{ at: string; participants: number }> };

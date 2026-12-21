@@ -33,8 +33,8 @@
   --font-sans: 'IBM Plex Sans', 'IBM Plex Sans Arabic', system-ui, sans-serif;
   --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
   --radius-control: 6px;
-  --radius-card: 10px;
-  --radius-dialog: 14px;
+  --radius-card: 8px;
+  --radius-dialog: 12px;
 }
 
 html {
@@ -44,6 +44,7 @@ html {
   font-size: 14px;
   line-height: 1.5;
   scroll-padding-top: 4rem; /* WCAG 2.4.11: focus not hidden under the sticky top bar */
+  -webkit-font-smoothing: antialiased;
 }
 html[lang='ar'] {
   font-family: 'IBM Plex Sans Arabic', 'IBM Plex Sans', system-ui, sans-serif;
@@ -51,7 +52,18 @@ html[lang='ar'] {
 }
 body {
   margin: 0;
+  background: var(--bg);
 }
+
+/* Subtle engineering grid reserved strictly for the Playground media stage and chart backdrops. */
+.stage-grid {
+  background-color: var(--surface-2);
+  background-image:
+    linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+
 :focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
