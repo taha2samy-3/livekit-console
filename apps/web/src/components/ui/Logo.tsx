@@ -3,7 +3,7 @@
  * Flush on an 8..24 optical grid so it stays crisp from 16px favicon up to large hero sizes.
  * Colours come from semantic tokens so it follows light, dark, and high-contrast themes (R7).
  */
-export function Logo({ className = 'size-7' }: { className?: string }) {
+export function Logo({ className = 'size-8' }: { className?: string }) {
   return (
     <svg viewBox="0 0 32 32" aria-hidden="true" className={className}>
       <rect width="32" height="32" rx="7" className="fill-accent" />

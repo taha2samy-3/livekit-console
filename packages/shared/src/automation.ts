@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { Permission } from './permissions.js';
 import { identitySchema, roomNameSchema } from './schemas.js';
 
 // ───────────── MCP kill switches (doc/10 §5) ─────────────
@@ -16,6 +17,32 @@ export type McpStatusDto = {
   settings: McpPlatformSettings;
   endpoint: string;
   resourceMetadata: string;
+};
+
+export type McpToolInfoDto = {
+  name: string;
+  title: string;
+  description: string;
+  permission: Permission | null;
+  kind: 'read' | 'write' | 'destructive';
+  scoped: boolean;
+  /** Whether the current actor can call this tool under their role and current MCP switches. */
+  allowed: boolean;
+  /** Whether the underlying server feature flag is currently off (e.g., move/RPC). */
+  featureDisabled?: boolean;
+};
+
+export type ProjectMcpDto = {
+  endpoint: string;
+  resourceMetadata: string;
+  issuer: string;
+  platformEnabled: boolean;
+  platformWriteEnabled: boolean;
+  projectAllowed: boolean;
+  projectWriteAllowed: boolean;
+  effectiveEnabled: boolean;
+  effectiveWriteEnabled: boolean;
+  tools: McpToolInfoDto[];
 };
 
 // ───────────── Automations (doc/15 §2) ─────────────

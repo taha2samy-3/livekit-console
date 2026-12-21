@@ -34,6 +34,7 @@ import {
   Workflow,
   Bell,
   GitBranch,
+  PlugZap,
   type LucideIcon,
 } from 'lucide-react';
 import type { Permission } from '@lkc/shared';
@@ -70,6 +71,7 @@ type NavItem = {
     | '/p/$project/automations'
     | '/p/$project/alerts'
     | '/p/$project/flows'
+    | '/p/$project/mcp'
     | '/p/$project/settings';
   labelKey: string;
   icon: LucideIcon;
@@ -184,6 +186,12 @@ const NAV: Array<{ groupKey: string; items: NavItem[] }> = [
         labelKey: 'nav.flows',
         icon: GitBranch,
         permission: 'flows:read',
+      },
+      {
+        to: '/p/$project/mcp',
+        labelKey: 'nav.mcp',
+        icon: PlugZap,
+        permission: 'rooms:read',
       },
     ],
   },
@@ -315,15 +323,15 @@ function PreferencesMenus() {
         onClick={toggleLightDark}
       >
         {resolvedDark ? (
-          <Sun aria-hidden className="size-4" />
+          <Sun aria-hidden className="size-5" />
         ) : (
-          <Moon aria-hidden className="size-4" />
+          <Moon aria-hidden className="size-5" />
         )}
       </Button>
       <DropdownMenu.Root>
         <DropdownMenu.Trigger asChild>
           <Button variant="ghost" size="icon" aria-label={t('top.language')}>
-            <Languages aria-hidden className="size-4" />
+            <Languages aria-hidden className="size-5" />
           </Button>
         </DropdownMenu.Trigger>
         <DropdownMenu.Portal>
@@ -351,7 +359,7 @@ function PreferencesMenus() {
             size="icon"
             aria-label={`${t('top.theme')}: ${t(`theme.${theme}`)}`}
           >
-            <Contrast aria-hidden className="size-4" />
+            <Contrast aria-hidden className="size-5" />
           </Button>
         </DropdownMenu.Trigger>
         <DropdownMenu.Portal>
@@ -473,9 +481,9 @@ function Sidebar({ project, collapsed }: { project: string; collapsed: boolean }
                     params={{ project }}
                     aria-label={collapsed ? t(i.labelKey) : undefined}
                     title={collapsed ? t(i.labelKey) : undefined}
-                    className="relative flex h-8 items-center gap-2 rounded-[var(--radius-control)] px-2 text-[13.5px] text-text transition-colors duration-100 hover:bg-surface-2 data-[status=active]:bg-surface-2 data-[status=active]:font-medium data-[status=active]:text-accent data-[status=active]:before:absolute data-[status=active]:before:inset-y-1.5 data-[status=active]:before:start-0 data-[status=active]:before:w-0.5 data-[status=active]:before:rounded-full data-[status=active]:before:bg-accent"
+                    className={`relative flex h-9 items-center gap-2.5 rounded-[var(--radius-control)] text-[13.5px] text-text transition-colors duration-100 hover:bg-surface-2 data-[status=active]:bg-surface-2 data-[status=active]:font-medium data-[status=active]:text-accent data-[status=active]:before:absolute data-[status=active]:before:inset-y-1.5 data-[status=active]:before:start-0 data-[status=active]:before:w-0.5 data-[status=active]:before:rounded-full data-[status=active]:before:bg-accent ${collapsed ? 'justify-center px-0' : 'px-2.5'}`}
                   >
-                    <i.icon aria-hidden className="size-4 shrink-0" />
+                    <i.icon aria-hidden className="size-5 shrink-0" />
                     {!collapsed ? (
                       <>
                         <span>{t(i.labelKey)}</span>
@@ -562,7 +570,7 @@ export function AppShell({ project, children }: { project: string; children: Rea
       >
         {t('app.skipToContent')}
       </a>
-      <header className="sticky top-0 z-40 flex h-13 items-center gap-3 border-b border-border bg-surface-1 px-4">
+      <header className="sticky top-0 z-40 flex h-14 items-center gap-3 border-b border-border bg-surface-1 px-4">
         <Button
           variant="ghost"
           size="icon"
@@ -571,7 +579,7 @@ export function AppShell({ project, children }: { project: string; children: Rea
           aria-expanded={mobileOpen}
           onClick={() => setMobileOpen(!mobileOpen)}
         >
-          <Menu aria-hidden className="size-4" />
+          <Menu aria-hidden className="size-5" />
         </Button>
         <Logo />
         <span className="hidden font-semibold sm:inline">{t('app.name')}</span>
@@ -595,20 +603,21 @@ export function AppShell({ project, children }: { project: string; children: Rea
       ) : null}
       <div className="flex flex-1">
         <aside
-          className={`${mobileOpen ? 'block' : 'hidden'} md:block shrink-0 border-e border-border bg-surface-1 ${collapsed ? 'md:w-14' : 'md:w-60'}`}
+          className={`${mobileOpen ? 'block' : 'hidden'} md:block shrink-0 border-e border-border bg-surface-1 ${collapsed ? 'md:w-16' : 'md:w-60'}`}
         >
           <Sidebar project={project} collapsed={collapsed} />
           <div className="hidden p-3 md:block">
             <Button
               variant="ghost"
               size="sm"
+              className={collapsed ? 'w-full justify-center' : ''}
               onClick={toggle}
               aria-label={collapsed ? t('nav.expand') : t('nav.collapse')}
             >
               {collapsed ? (
-                <PanelLeftOpen aria-hidden className="size-4 rtl:-scale-x-100" />
+                <PanelLeftOpen aria-hidden className="size-5 rtl:-scale-x-100" />
               ) : (
-                <PanelLeftClose aria-hidden className="size-4 rtl:-scale-x-100" />
+                <PanelLeftClose aria-hidden className="size-5 rtl:-scale-x-100" />
               )}
               {!collapsed ? t('nav.collapse') : null}
             </Button>

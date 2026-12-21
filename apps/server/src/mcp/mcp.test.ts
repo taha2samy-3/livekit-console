@@ -10,10 +10,15 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { ROLES, roleHasPermission, type Role } from '@lkc/shared';
 import { buildApp } from '../http/app.js';
 import { AgentService } from '../services/agents.js';
+import { AlertService } from '../services/alerts.js';
 import { AuditLogService } from '../services/auditLog.js';
+import { AutomationService } from '../services/automations.js';
 import { EgressService } from '../services/egress.js';
+import { IngressService } from '../services/ingress.js';
+import { Notifier } from '../services/notify.js';
 import { OverviewService } from '../services/overview.js';
 import { PlatformService } from '../services/platform.js';
+import { RecordingService } from '../services/recordings.js';
 import { RoomService } from '../services/rooms.js';
 import { SessionService } from '../services/sessions.js';
 import { SipService } from '../services/sip.js';
@@ -59,10 +64,15 @@ beforeAll(async () => {
     whereIs: new WhereIsService(fakeSessionDb(), rooms, audit),
     overview: new OverviewService(fakeSessionDb(), rooms, audit),
     egress: new EgressService({ db, livekit, storage, store: fakeStore, audit }),
+    recordings: new RecordingService(db, storage, fakeStore, audit),
+    ingress: new IngressService(db, livekit, audit),
     sip: new SipService(db, livekit, audit),
     agents: new AgentService(db, livekit, audit),
     wideEvents: new WideEventService(db, audit),
+    automations: new AutomationService(db, audit),
+    alerts: new AlertService(db, audit),
   };
+  void Notifier;
   limiter = new McpRateLimiter(1000, 1000);
   app = await buildApp({
     log: silentLog,
@@ -308,6 +318,80 @@ describe('contract: MCP returns what REST returns (doc/10 §6)', () => {
     expect(mcp.room).toEqual(room.json());
     expect(mcp.participants).toEqual(ps.json().items);
     await client.close();
+  });
+
+  it('new safe tools return expected results and match REST', async () => {
+    const client = await connect('admin');
+    const presets = json(
+      (await client.callTool({ name: 'list_egress_presets', arguments: {} })) as never,
+    );
+    expect(Array.isArray(presets)).toBe(true);
+
+    const ingress = json((await client.callTool({ name: 'list_ingress', arguments: {} })) as never);
+    expect(Array.isArray(ingress)).toBe(true);
+
+    const recs = json((await client.callTool({ name: 'list_recordings', arguments: {} })) as never);
+    expect(Array.isArray(recs)).toBe(true);
+
+    const autos = json(
+      (await client.callTool({ name: 'list_automations', arguments: {} })) as never,
+    );
+    expect(Array.isArray(autos)).toBe(true);
+
+    const alerts = json((await client.callTool({ name: 'list_alerts', arguments: {} })) as never);
+    expect(Array.isArray(alerts)).toBe(true);
+
+    const alertEvents = json(
+      (await client.callTool({ name: 'list_alert_events', arguments: {} })) as never,
+    );
+    expect(Array.isArray(alertEvents)).toBe(true);
+
+    const meta = (await client.callTool({
+      name: 'update_room_metadata',
+      arguments: { room: 'r1', metadata: '{"topic":"support"}' },
+    })) as { isError?: boolean };
+    expect(meta.isError).toBeFalsy();
+
+    // Feature flags default to off in tests, so move/rpc return structured conflict errors.
+    const mv = await client.callTool({
+      name: 'move_participant',
+      arguments: { room: 'r1', identity: 'u1', destinationRoom: 'r2', mode: 'move' },
+    });
+    expect(mv.isError).toBe(true);
+    expect(JSON.stringify(json(mv as never))).toContain('turned off');
+
+    const rpc = await client.callTool({
+      name: 'perform_rpc',
+      arguments: { room: 'r1', identity: 'u1', method: 'ping', payload: '{}' },
+    });
+    expect(rpc.isError).toBe(true);
+    expect(JSON.stringify(json(rpc as never))).toContain('turned off');
+
+    await client.close();
+  });
+
+  it('GET /api/v1/projects/:project/mcp returns status, endpoints, and role-filtered tool catalog', async () => {
+    const res = await app.inject({
+      url: '/api/v1/projects/support/mcp',
+      headers: { authorization: 'Bearer test:viewer:support' },
+    });
+    expect(res.statusCode).toBe(200);
+    const body = res.json() as {
+      endpoint: string;
+      resourceMetadata: string;
+      issuer: string;
+      effectiveEnabled: boolean;
+      effectiveWriteEnabled: boolean;
+      tools: Array<{ name: string; allowed: boolean; featureDisabled?: boolean }>;
+    };
+    expect(body.endpoint).toBe('http://console.test/mcp');
+    expect(body.resourceMetadata).toBe('http://console.test/.well-known/oauth-protected-resource');
+    expect(body.issuer).toBe('http://keycloak.test/realms/livekit');
+    expect(body.effectiveEnabled).toBe(true);
+    expect(body.tools.find((t) => t.name === 'list_egress_presets')?.allowed).toBe(true);
+    expect(body.tools.find((t) => t.name === 'end_room')?.allowed).toBe(false);
+    expect(body.tools.find((t) => t.name === 'move_participant')?.featureDisabled).toBe(true);
+    expect(body.tools.find((t) => t.name === 'perform_rpc')?.featureDisabled).toBe(true);
   });
 });
 

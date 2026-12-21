@@ -10,9 +10,31 @@ import {
 } from '@lkc/shared';
 import '../../i18n';
 import { Toaster } from '../../components/ui/Toaster';
+import { McpPage } from './McpPage';
 import { PlatformMcpSection } from './PlatformMcpSection';
 import { SavedViewsBar } from './SavedViewsBar';
 import { ShortcutsSheet } from './ShortcutsSheet';
+
+vi.mock('@tanstack/react-router', () => ({
+  Link: ({
+    children,
+    className,
+    to,
+  }: {
+    children: React.ReactNode;
+    className?: string;
+    to: string;
+  }) => (
+    <a href={to} className={className}>
+      {children}
+    </a>
+  ),
+}));
+
+vi.mock('../../lib/session', () => ({
+  useMe: () => ({ isPlatformAdmin: true, permissions: ['rooms:read', 'project:settings'] }),
+  useCan: () => true,
+}));
 
 function wrap(ui: React.ReactElement) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -132,6 +154,61 @@ describe('PlatformMcpSection', () => {
     const checkbox = await screen.findAllByRole('checkbox');
     expect((checkbox[0] as HTMLInputElement).disabled).toBe(true);
     expect((checkbox[1] as HTMLInputElement).disabled).toBe(true);
+    fetchMock.mockRestore();
+  });
+});
+
+describe('McpPage', () => {
+  it('shows endpoints, switches setup tabs, and filters tools', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          endpoint: 'https://console.example.com/mcp',
+          resourceMetadata: 'https://console.example.com/.well-known/oauth-protected-resource',
+          issuer: 'https://kc.example.com/realms/livekit',
+          platformEnabled: true,
+          platformWriteEnabled: true,
+          projectAllowed: true,
+          projectWriteAllowed: true,
+          effectiveEnabled: true,
+          effectiveWriteEnabled: true,
+          tools: [
+            {
+              name: 'list_egress_presets',
+              title: 'List egress presets',
+              description: 'Saved recording presets.',
+              permission: 'egress:read',
+              kind: 'read',
+              scoped: true,
+              allowed: true,
+            },
+            {
+              name: 'end_room',
+              title: 'End a room',
+              description: 'Disconnect everyone.',
+              permission: 'rooms:write',
+              kind: 'destructive',
+              scoped: true,
+              allowed: false,
+            },
+          ],
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } },
+      ),
+    );
+
+    wrap(<McpPage project="demo" />);
+    expect(await screen.findByText(/claude mcp add --transport http/)).toBeTruthy();
+    expect(screen.getByText('list_egress_presets')).toBeTruthy();
+    expect(screen.getByText('end_room')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('tab', { name: 'إعداد JSON' }));
+    expect(screen.getByText(/"mcpServers"/)).toBeTruthy();
+
+    fireEvent.click(screen.getByLabelText('الأدوات المتاحة ليا فقط'));
+    expect(screen.getByText('list_egress_presets')).toBeTruthy();
+    expect(screen.queryByText('end_room')).toBeNull();
+
     fetchMock.mockRestore();
   });
 });
