@@ -102,6 +102,9 @@ export const DEFAULT_FLOW_DEFINITION: FlowDefinition = {
   ],
 };
 
+const iso = (v: Date | string): string =>
+  v instanceof Date ? v.toISOString() : new Date(v).toISOString();
+
 const runDto = (r: RunRow): FlowRunDto => ({
   id: r.id,
   flowId: r.flow_id,
@@ -116,11 +119,11 @@ const runDto = (r: RunRow): FlowRunDto => ({
   stateJson: r.state_json ?? {},
   completedTools: r.completed_tools ?? {},
   leaseOwner: r.lease_owner,
-  leaseExpiresAt: r.lease_expires_at?.toISOString() ?? null,
+  leaseExpiresAt: r.lease_expires_at ? iso(r.lease_expires_at) : null,
   lastError: r.last_error,
-  startedAt: r.started_at.toISOString(),
-  updatedAt: r.updated_at.toISOString(),
-  endedAt: r.ended_at?.toISOString() ?? null,
+  startedAt: iso(r.started_at),
+  updatedAt: iso(r.updated_at),
+  endedAt: r.ended_at ? iso(r.ended_at) : null,
 });
 
 const checkpointDto = (r: CheckpointRow): FlowCheckpointDto => ({
@@ -130,7 +133,7 @@ const checkpointDto = (r: CheckpointRow): FlowCheckpointDto => ({
   event: r.event,
   nodeId: r.node_id,
   detail: r.detail ?? {},
-  createdAt: r.created_at.toISOString(),
+  createdAt: iso(r.created_at),
 });
 
 const versionDto = (r: VersionRow): FlowVersionDto => ({
@@ -139,7 +142,7 @@ const versionDto = (r: VersionRow): FlowVersionDto => ({
   definition: flowDefinitionSchema.parse(r.definition),
   createdBy: r.created_by_sub,
   publishedBy: r.published_by_sub,
-  createdAt: r.created_at.toISOString(),
+  createdAt: iso(r.created_at),
 });
 
 /**
@@ -186,7 +189,7 @@ export class FlowService {
       latestVersion: Number(r.latest_version ?? 1),
       stagingVersion: r.staging_version !== null ? Number(r.staging_version) : null,
       productionVersion: r.production_version !== null ? Number(r.production_version) : null,
-      updatedAt: r.updated_at.toISOString(),
+      updatedAt: iso(r.updated_at),
     }));
   }
 
@@ -229,7 +232,7 @@ export class FlowService {
             latestVersion: 1,
             stagingVersion: null,
             productionVersion: null,
-            updatedAt: row.updated_at.toISOString(),
+            updatedAt: iso(row.updated_at),
           };
         } catch (err) {
           if (isDuplicate(err))
@@ -601,13 +604,13 @@ export class FlowService {
           }
           const leaseActive =
             cur.lease_expires_at &&
-            cur.lease_expires_at.getTime() > Date.now() &&
+            new Date(cur.lease_expires_at).getTime() > Date.now() &&
             cur.status !== 'failed';
           if (leaseActive && !i.force) {
             throw new ServiceError(
               'conflict',
               'Lease still active',
-              `Run is held by "${cur.lease_owner ?? 'another worker'}" until ${cur.lease_expires_at!.toISOString()}`,
+              `Run is held by "${cur.lease_owner ?? 'another worker'}" until ${iso(cur.lease_expires_at!)}`,
             );
           }
 
