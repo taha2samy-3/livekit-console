@@ -127,9 +127,10 @@ export class OverviewService {
       ),
       scoped(this.db, sc, (tx) =>
         tx.execute<{ reason: string; n: string }>(sql`
-          SELECT coalesce(nullif(disconnect_reason, ''), left_reason) AS reason, count(*) AS n
+          SELECT left_reason AS reason, count(*) AS n
           FROM participant_sessions
           WHERE project_id = ${p.id} AND left_at IS NOT NULL AND joined_at > now() - interval '24 hours'
+            AND left_reason IS NOT NULL
           GROUP BY 1 ORDER BY 2 DESC LIMIT 5`),
       ),
       scoped(this.db, sc, (tx) =>
