@@ -282,22 +282,29 @@ function TelemetryForm({
         />
         {t('settings.telemetryEnabled')}
       </label>
-      <Field label={t('settings.pii')} hint={t(`settings.piiHint.${v.pii}`)}>
-        {(p) => (
-          <select
-            {...p}
-            className={input}
-            value={v.pii}
-            onChange={(e) => setV({ ...v, pii: e.target.value as typeof v.pii })}
-          >
-            {PII_MODES.map((m) => (
-              <option key={m} value={m}>
-                {t(`settings.piiModes.${m}`)}
-              </option>
-            ))}
-          </select>
-        )}
-      </Field>
+      <div className="max-w-xs">
+        <Field label={t('settings.pii')} hint={t(`settings.piiHint.${v.pii}`)}>
+          {(p) => (
+            <select
+              {...p}
+              className={input}
+              value={v.pii}
+              onChange={(e) => setV({ ...v, pii: e.target.value as typeof v.pii })}
+            >
+              {PII_MODES.map((m) => (
+                <option key={m} value={m}>
+                  {t(`settings.piiModes.${m}`)}
+                </option>
+              ))}
+            </select>
+          )}
+        </Field>
+      </div>
+      {v.pii === 'full' ? (
+        <p role="note" className="text-[12px] text-warn">
+          {t('settings.piiFullWarning')}
+        </p>
+      ) : null}
       <Button
         className="self-start"
         loading={save.isPending}
@@ -311,31 +318,37 @@ function TelemetryForm({
         <Save aria-hidden className="size-4" />
         {t('settings.save')}
       </Button>
-      <div className="flex flex-wrap items-end gap-2">
-        <Field label={t('settings.reexportFrom')} hint={t('settings.reexportHint')}>
-          {(p) => (
-            <input
-              {...p}
-              type="datetime-local"
-              className={`${input} w-60`}
-              value={from}
-              onChange={(e) => setFrom(e.target.value)}
-            />
-          )}
-        </Field>
-        <Button
-          disabled={!from}
-          loading={reexport.isPending}
-          onClick={() =>
-            reexport.mutate(new Date(from).toISOString(), {
-              onSuccess: () => toast.success(t('settings.reexportQueued')),
-              onError: (e) => toast.error(e),
-            })
-          }
-        >
-          <RotateCcw aria-hidden className="size-4" />
-          {t('settings.reexport')}
-        </Button>
+      <div className="flex flex-col gap-2 border-t border-border pt-4">
+        <div className="flex flex-wrap items-start gap-2">
+          <div className="w-60">
+            <Field label={t('settings.reexportFrom')} hint={t('settings.reexportHint')}>
+              {(p) => (
+                <input
+                  {...p}
+                  type="datetime-local"
+                  dir="ltr"
+                  className={input}
+                  value={from}
+                  onChange={(e) => setFrom(e.target.value)}
+                />
+              )}
+            </Field>
+          </div>
+          <Button
+            className="mt-6"
+            disabled={!from}
+            loading={reexport.isPending}
+            onClick={() =>
+              reexport.mutate(new Date(from).toISOString(), {
+                onSuccess: () => toast.success(t('settings.reexportQueued')),
+                onError: (e) => toast.error(e),
+              })
+            }
+          >
+            <RotateCcw aria-hidden className="size-4" />
+            {t('settings.reexport')}
+          </Button>
+        </div>
       </div>
     </Section>
   );

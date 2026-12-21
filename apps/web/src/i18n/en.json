@@ -1027,7 +1027,8 @@
       "allowed": "Allow MCP clients to access this project",
       "writeAllowed": "Allow MCP write tools in this project",
       "hint": "Subject to deployment env vars and the platform MCP switch."
-    }
+    },
+    "piiFullWarning": "Warning: Full mode exports raw identities, names, and phone numbers to your OTel backend."
   },
   "views": {
     "label": "Saved views",
