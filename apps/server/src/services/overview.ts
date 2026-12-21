@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import type { OverviewDto, SeriesDto, SeriesRange } from '@lkc/shared';
+import type { OverviewDto, OverviewMetrics24h, SeriesDto, SeriesRange } from '@lkc/shared';
 import type { Actor } from '../auth/actor.js';
 import { scoped, type Db } from '../db/client.js';
 import { instantQuery } from '../prometheus/client.js';
@@ -27,6 +27,8 @@ const RANGES: Record<SeriesRange, { windowSec: number; stepSec: number }> = {
   '30d': { windowSec: 30 * 86400, stepSec: 43200 },
 };
 
+const SIP_FAILED_SQL = `(end_reason = 'aborted' OR end_reason ~* '(fail|error|busy|reject|unavailable|timeout)')`;
+
 /** Overview (P1-15). Project numbers come from the project's own data; Prometheus is cluster health only. */
 export class OverviewService {
   constructor(
@@ -41,7 +43,7 @@ export class OverviewService {
 
   async get(actor: Actor, p: ProjectContext): Promise<OverviewDto> {
     await assertPermission(this.audit, actor, p.id, 'rooms:read', 'overview.get');
-    const [live, nodes, flags, recent] = await Promise.all([
+    const [live, nodes, flags, recent, metrics24h] = await Promise.all([
       this.rooms.list(actor, p).then(
         (r) => ({ ok: true as const, rooms: r }),
         () => ({ ok: false as const, rooms: [] }),
@@ -71,6 +73,7 @@ export class OverviewService {
             AND received_at > now() - interval '7 days'
           ORDER BY id DESC LIMIT 10`),
       ),
+      this.loadMetrics24h(actor, p),
     ]);
     const f = flags.rows[0];
     return {
@@ -92,6 +95,93 @@ export class OverviewService {
         room: r.room_name ? (fromLiveKitRoom(p, r.room_name) ?? r.room_name) : null,
         identity: r.identity,
       })),
+      metrics24h,
+    };
+  }
+
+  /** Project-scoped 24h analytics from existing history tables (no Prometheus, no schema change). */
+  private async loadMetrics24h(actor: Actor, p: ProjectContext): Promise<OverviewMetrics24h> {
+    const sc = this.scope(actor, p);
+    const [ps, roomsDur, mix, reasons, egress, sip] = await Promise.all([
+      scoped(this.db, sc, (tx) =>
+        tx.execute<{ total: string; aborted: string; minutes: string }>(sql`
+          SELECT count(*) AS total,
+                 count(*) FILTER (WHERE left_reason = 'aborted') AS aborted,
+                 coalesce(sum(greatest(0, extract(epoch FROM coalesce(left_at, now()) - joined_at))) / 60.0, 0) AS minutes
+          FROM participant_sessions
+          WHERE project_id = ${p.id} AND joined_at > now() - interval '24 hours'`),
+      ),
+      scoped(this.db, sc, (tx) =>
+        tx.execute<{ p50: string | null; p95: string | null }>(sql`
+          SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY extract(epoch FROM ended_at - started_at)) AS p50,
+                 percentile_cont(0.95) WITHIN GROUP (ORDER BY extract(epoch FROM ended_at - started_at)) AS p95
+          FROM room_sessions
+          WHERE project_id = ${p.id} AND ended_at IS NOT NULL AND started_at > now() - interval '24 hours'`),
+      ),
+      scoped(this.db, sc, (tx) =>
+        tx.execute<{ kind: string; n: string }>(sql`
+          SELECT kind, count(*) AS n
+          FROM participant_sessions
+          WHERE project_id = ${p.id} AND joined_at > now() - interval '24 hours'
+          GROUP BY kind`),
+      ),
+      scoped(this.db, sc, (tx) =>
+        tx.execute<{ reason: string; n: string }>(sql`
+          SELECT left_reason AS reason, count(*) AS n
+          FROM participant_sessions
+          WHERE project_id = ${p.id} AND left_at IS NOT NULL AND joined_at > now() - interval '24 hours'
+            AND left_reason IS NOT NULL
+          GROUP BY 1 ORDER BY 2 DESC LIMIT 5`),
+      ),
+      scoped(this.db, sc, (tx) =>
+        tx.execute<{ ok: string; failed: string }>(sql`
+          SELECT count(*) FILTER (WHERE status = 'EGRESS_COMPLETE') AS ok,
+                 count(*) FILTER (WHERE status IN ('EGRESS_FAILED', 'EGRESS_ABORTED')) AS failed
+          FROM egress_jobs
+          WHERE project_id = ${p.id} AND coalesce(ended_at, updated_at) > now() - interval '24 hours'`),
+      ),
+      scoped(this.db, sc, (tx) =>
+        tx.execute<{ total: string; failed: string }>(sql`
+          SELECT count(*) AS total,
+                 count(*) FILTER (WHERE ${sql.raw(SIP_FAILED_SQL)}) AS failed
+          FROM sip_calls
+          WHERE project_id = ${p.id} AND ended_at > now() - interval '24 hours'`),
+      ),
+    ]);
+
+    const connectionsTotal = Number(ps.rows[0]?.total ?? 0);
+    const connectionsAborted = Number(ps.rows[0]?.aborted ?? 0);
+    const participantMix: OverviewMetrics24h['participantMix'] = {
+      standard: 0,
+      agent: 0,
+      sip: 0,
+      ingress: 0,
+      egress: 0,
+    };
+    for (const row of mix.rows) {
+      if (row.kind in participantMix) {
+        participantMix[row.kind as keyof typeof participantMix] = Number(row.n);
+      }
+    }
+
+    return {
+      connectionsTotal,
+      connectionsAborted,
+      abortRate:
+        connectionsTotal > 0 ? Math.round((connectionsAborted / connectionsTotal) * 1000) / 10 : 0,
+      connectionMinutes: Math.round(Number(ps.rows[0]?.minutes ?? 0)),
+      medianDurationSec:
+        roomsDur.rows[0]?.p50 != null ? Math.round(Number(roomsDur.rows[0].p50)) : null,
+      p95DurationSec:
+        roomsDur.rows[0]?.p95 != null ? Math.round(Number(roomsDur.rows[0].p95)) : null,
+      egressSucceeded: Number(egress.rows[0]?.ok ?? 0),
+      egressFailed: Number(egress.rows[0]?.failed ?? 0),
+      sipCallsTotal: Number(sip.rows[0]?.total ?? 0),
+      sipCallsFailed: Number(sip.rows[0]?.failed ?? 0),
+      participantMix,
+      disconnectReasons: reasons.rows
+        .filter((r) => !!r.reason)
+        .map((r) => ({ reason: r.reason, count: Number(r.n) })),
     };
   }
 

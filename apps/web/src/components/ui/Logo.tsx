@@ -1,27 +1,26 @@
 /**
- * The product mark: a live source with two signal rings, inside a rounded square.
- * Colours come from tokens, so it follows light, dark and high-contrast themes (R7).
+ * The product mark: a geometric routing "L" with stepped live-signal bars inside a squircle.
+ * Flush on an 8..24 optical grid so it stays crisp from 16px favicon up to large hero sizes.
+ * Colours come from semantic tokens so it follows light, dark, and high-contrast themes (R7).
  */
 export function Logo({ className = 'size-7' }: { className?: string }) {
   return (
     <svg viewBox="0 0 32 32" aria-hidden="true" className={className}>
-      <rect width="32" height="32" rx="8" className="fill-accent" />
-      <circle cx="16" cy="16" r="3.2" className="fill-bg" />
+      <rect width="32" height="32" rx="7" className="fill-accent" />
       <path
-        d="M10.6 10.6a7.6 7.6 0 0 0 0 10.8M21.4 10.6a7.6 7.6 0 0 1 0 10.8"
-        className="stroke-bg"
-        fill="none"
-        strokeWidth="2.2"
-        strokeLinecap="round"
+        d="M8 9a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v11h11a1 1 0 0 1 1 1v2a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V9Z"
+        className="fill-on-accent"
       />
-      <path
-        d="M6.8 6.8a12.2 12.2 0 0 0 0 18.4M25.2 6.8a12.2 12.2 0 0 1 0 18.4"
-        className="stroke-bg"
-        fill="none"
-        strokeOpacity=".55"
-        strokeWidth="2.2"
-        strokeLinecap="round"
+      <rect
+        x="15"
+        y="13"
+        width="3.5"
+        height="5"
+        rx="0.9"
+        className="fill-on-accent"
+        fillOpacity="0.65"
       />
+      <rect x="20.5" y="8" width="3.5" height="10" rx="0.9" className="fill-on-accent" />
     </svg>
   );
 }

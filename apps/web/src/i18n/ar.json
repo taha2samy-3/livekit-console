@@ -44,7 +44,9 @@
     "system": "حسب النظام",
     "light": "فاتح",
     "dark": "داكن",
-    "contrast": "تباين عالٍ"
+    "contrast": "تباين عالٍ",
+    "switchLight": "التبديل للوضع الفاتح",
+    "switchDark": "التبديل للوضع الداكن"
   },
   "lang": {
     "ar": "العربية",
@@ -363,7 +365,25 @@
       "participant_connection_aborted": "انقطع اتصال {who}",
       "egress_started": "بدأ التسجيل",
       "egress_ended": "انتهى التسجيل"
-    }
+    },
+    "abortRate": "نسبة الانقطاع (24س)",
+    "na": "—",
+    "egress24h": "الـ Egress (24س)",
+    "sip24h": "مكالمات SIP (24س)",
+    "ratioOkFail": "{ok} نجح · {fail} فشل",
+    "sipSummary": "{total} إجمالي · {fail} فشل",
+    "usage24h": "الاستخدام والموثوقية (24س)",
+    "connections": "الاتصالات",
+    "aborted": "منقطعة",
+    "minutes": "دقائق الاتصال",
+    "durationP50P95": "المدة p50 / p95",
+    "participantMix": "توزيع المشاركين",
+    "noConnections": "مفيش اتصالات مسجّلة في آخر 24 ساعة.",
+    "disconnectReasons": "أسباب الخروج (24س)",
+    "noDisconnects": "مفيش خروج مسجّل في آخر 24 ساعة.",
+    "activeRooms": "الغرف النشطة",
+    "viewAll": "عرض الكل",
+    "participantsCount": "{count} مشارك"
   },
   "platform": {
     "title": "المنصة",
@@ -688,6 +708,29 @@
       "track": "{who} نشر {kind}",
       "speaking": "بيتكلم: {who}",
       "data": "data من {who}"
+    },
+    "disconnected": "غير متصل",
+    "connectionBar": "اتصال الغرفة",
+    "roomPlaceholder": "support-4821",
+    "modeHint": {
+      "observe": "يدخل بشكل ظاهر ويشترك في المسارات بدون بث صوت أو فيديو.",
+      "hidden": "يدخل في وضع مخفي ويشترك بدون أن يظهر لباقي المشاركين.",
+      "publish": "يدخل مع تشغيل الكاميرا والميكروفون لاختبار البث الفعلي."
+    },
+    "stageEmptyTitle": "لا توجد غرفة متصلة",
+    "stageEmptyBody": "اكتب اسم الغرفة واضغط Join لمشاهدة المشاركين والصوت والفيديو والأحداث الحية.",
+    "stageEmptyConnected": "في انتظار المشاركين",
+    "stageEmptyConnectedBody": "تم الاتصال بالغرفة. أي فيديو أو صوت يتم بثه سيظهر هنا تلقائيًا.",
+    "clearEvents": "مسح",
+    "filterEvents": "تصفية الأحداث",
+    "eventsEmpty": "لا توجد أحداث بعد",
+    "eventsEmptyBody": "دخول المشاركين واشتراكات المسارات والمتحدثين ستظهر هنا مباشرة.",
+    "categories": {
+      "all": "الكل",
+      "participant": "الأشخاص",
+      "track": "المسارات",
+      "speaker": "المتحدثون",
+      "system": "النظام"
     }
   },
   "webhooks": {
@@ -984,7 +1027,8 @@
       "allowed": "السماح لعملاء MCP بالوصول للمشروع ده",
       "writeAllowed": "السماح بأدوات الكتابة عبر MCP في المشروع ده",
       "hint": "خاضع لمتغيرات النشر ومفتاح MCP على مستوى المنصة."
-    }
+    },
+    "piiFullWarning": "تحذير: الوضع الكامل بيصدّر الهويات والأسماء وأرقام التليفون كما هي للـ OTel backend."
   },
   "views": {
     "label": "الفلاتر المحفوظة",

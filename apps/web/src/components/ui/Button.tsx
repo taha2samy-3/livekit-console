@@ -43,7 +43,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       {...rest}
       disabled={disabled || loading}
       aria-busy={loading || undefined}
-      className={`inline-flex items-center rounded-[var(--radius-control)] font-medium whitespace-nowrap disabled:opacity-60 disabled:cursor-not-allowed ${VARIANTS[variant]} ${SIZES[size]} ${className}`}
+      className={`inline-flex items-center rounded-[var(--radius-control)] font-medium whitespace-nowrap transition-colors duration-150 disabled:cursor-not-allowed disabled:border-border disabled:bg-surface-2 disabled:text-disabled ${VARIANTS[variant]} ${SIZES[size]} ${className}`}
     >
       {loading ? <LoaderCircle aria-hidden className="size-4 animate-spin" /> : null}
       {children}

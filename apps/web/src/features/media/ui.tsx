@@ -48,11 +48,22 @@ export function Field({
   );
 }
 
-export function PageHeader({ title, children }: { title: string; children?: ReactNode }) {
+export function PageHeader({
+  title,
+  description,
+  children,
+}: {
+  title: string;
+  description?: string;
+  children?: ReactNode;
+}) {
   return (
-    <div className="flex flex-wrap items-center gap-3">
-      <h1 className="text-[24px] font-semibold">{title}</h1>
-      {children ? <span className="ms-auto flex flex-wrap gap-2">{children}</span> : null}
+    <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-3">
+      <div className="flex flex-col gap-0.5">
+        <h1 className="text-[20px] font-semibold tracking-tight">{title}</h1>
+        {description ? <p className="text-[13px] text-muted">{description}</p> : null}
+      </div>
+      {children ? <span className="flex flex-wrap items-center gap-2">{children}</span> : null}
     </div>
   );
 }
@@ -69,12 +80,12 @@ export function Table({
 }) {
   return (
     <div className="overflow-x-auto rounded-[var(--radius-card)] border border-border bg-surface-1">
-      <table className="w-full border-collapse text-start">
+      <table className="w-full border-collapse text-start text-[13.5px]">
         <caption className="sr-only">{caption}</caption>
-        <thead>
+        <thead className="sticky top-0 bg-surface-2">
           <tr className="border-b border-border text-[12px] text-muted">
             {columns.map((c) => (
-              <th key={c} scope="col" className="px-3 py-2 text-start font-medium">
+              <th key={c} scope="col" className="px-3.5 py-2.5 text-start font-medium">
                 {c}
               </th>
             ))}
@@ -82,9 +93,12 @@ export function Table({
         </thead>
         <tbody>
           {rows.map((r) => (
-            <tr key={r.key} className="border-b border-border align-top last:border-b-0">
+            <tr
+              key={r.key}
+              className="border-b border-border align-top transition-colors duration-100 last:border-b-0 hover:bg-surface-2"
+            >
               {r.cells.map((c, i) => (
-                <td key={i} className="px-3 py-2">
+                <td key={i} className="px-3.5 py-2.5">
                   {c}
                 </td>
               ))}

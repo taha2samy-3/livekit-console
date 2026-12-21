@@ -44,7 +44,9 @@
     "system": "System",
     "light": "Light",
     "dark": "Dark",
-    "contrast": "High contrast"
+    "contrast": "High contrast",
+    "switchLight": "Switch to light mode",
+    "switchDark": "Switch to dark mode"
   },
   "lang": {
     "ar": "العربية",
@@ -363,7 +365,25 @@
       "participant_connection_aborted": "{who} connection aborted",
       "egress_started": "Recording started",
       "egress_ended": "Recording ended"
-    }
+    },
+    "abortRate": "Abort rate (24h)",
+    "na": "—",
+    "egress24h": "Egress (24h)",
+    "sip24h": "SIP calls (24h)",
+    "ratioOkFail": "{ok} ok · {fail} failed",
+    "sipSummary": "{total} total · {fail} failed",
+    "usage24h": "Usage & reliability (24h)",
+    "connections": "Connections",
+    "aborted": "Aborted",
+    "minutes": "Conn. minutes",
+    "durationP50P95": "Duration p50 / p95",
+    "participantMix": "Participant mix",
+    "noConnections": "No connections recorded in the last 24 hours.",
+    "disconnectReasons": "Disconnect reasons (24h)",
+    "noDisconnects": "No disconnects recorded in the last 24 hours.",
+    "activeRooms": "Active rooms",
+    "viewAll": "View all",
+    "participantsCount": "{count} participants"
   },
   "platform": {
     "title": "Platform",
@@ -688,6 +708,29 @@
       "track": "{who} published {kind}",
       "speaking": "Speaking: {who}",
       "data": "Data from {who}"
+    },
+    "disconnected": "Disconnected",
+    "connectionBar": "Room connection",
+    "roomPlaceholder": "support-4821",
+    "modeHint": {
+      "observe": "Joins visibly and subscribes to tracks without publishing audio or video.",
+      "hidden": "Joins silently in hidden mode and subscribes without appearing to other participants.",
+      "publish": "Joins with camera and microphone enabled to test real media publishing."
+    },
+    "stageEmptyTitle": "No room connected",
+    "stageEmptyBody": "Enter a room name and click Join to inspect live participants, video, audio, and room events.",
+    "stageEmptyConnected": "Waiting for remote participants",
+    "stageEmptyConnectedBody": "Connected to the room. Published video and audio tracks will appear here automatically.",
+    "clearEvents": "Clear",
+    "filterEvents": "Filter events",
+    "eventsEmpty": "No events yet",
+    "eventsEmptyBody": "Participant joins, track subscriptions, and active speakers stream here live.",
+    "categories": {
+      "all": "All",
+      "participant": "People",
+      "track": "Tracks",
+      "speaker": "Speakers",
+      "system": "System"
     }
   },
   "webhooks": {
@@ -984,7 +1027,8 @@
       "allowed": "Allow MCP clients to access this project",
       "writeAllowed": "Allow MCP write tools in this project",
       "hint": "Subject to deployment env vars and the platform MCP switch."
-    }
+    },
+    "piiFullWarning": "Warning: Full mode exports raw identities, names, and phone numbers to your OTel backend."
   },
   "views": {
     "label": "Saved views",

@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="LiveKit Console">
-  <rect width="32" height="32" rx="8" fill="#0b5fa5"/>
-  <circle cx="16" cy="16" r="3.2" fill="#ffffff"/>
-  <path d="M10.6 10.6a7.6 7.6 0 0 0 0 10.8M21.4 10.6a7.6 7.6 0 0 1 0 10.8" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round"/>
-  <path d="M6.8 6.8a12.2 12.2 0 0 0 0 18.4M25.2 6.8a12.2 12.2 0 0 1 0 18.4" fill="none" stroke="#ffffff" stroke-opacity=".55" stroke-width="2.2" stroke-linecap="round"/>
+  <rect width="32" height="32" rx="7" fill="#0068a5"/>
+  <path d="M8 9a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v11h11a1 1 0 0 1 1 1v2a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V9Z" fill="#ffffff"/>
+  <rect x="15" y="13" width="3.5" height="5" rx="0.9" fill="#ffffff" fill-opacity="0.65"/>
+  <rect x="20.5" y="8" width="3.5" height="10" rx="0.9" fill="#ffffff"/>
 </svg>
