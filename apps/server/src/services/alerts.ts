@@ -17,6 +17,8 @@ import { isDuplicate, notFound, ServiceError } from './errors.js';
 import { notifyChannels, type Notifier } from './notify.js';
 import type { ProjectContext, ProjectRegistry } from './projects.js';
 
+const iso = (v: Date | string): string => (v instanceof Date ? v.toISOString() : String(v));
+
 type RuleRow = {
   id: string;
   project_id: string;
@@ -28,8 +30,8 @@ type RuleRow = {
   channel_ids: string[];
   state: 'ok' | 'firing';
   last_value: number | null;
-  last_eval_at: Date | null;
-  last_change_at: Date | null;
+  last_eval_at: Date | string | null;
+  last_change_at: Date | string | null;
 };
 
 const dto = (r: RuleRow): AlertRuleDto => ({
@@ -42,8 +44,8 @@ const dto = (r: RuleRow): AlertRuleDto => ({
   channelIds: r.channel_ids,
   state: r.state,
   lastValue: r.last_value,
-  lastEvalAt: r.last_eval_at?.toISOString() ?? null,
-  lastChangeAt: r.last_change_at?.toISOString() ?? null,
+  lastEvalAt: r.last_eval_at ? iso(r.last_eval_at) : null,
+  lastChangeAt: r.last_change_at ? iso(r.last_change_at) : null,
 });
 
 /** End reasons that count as a failed SIP call (IMP-069). */
@@ -231,7 +233,7 @@ export class AlertService {
       id: r.id,
       ruleId: r.rule_id,
       ruleName: r.name,
-      at: r.at.toISOString(),
+      at: iso(r.at),
       state: r.state,
       value: r.value,
       message: r.message,

@@ -76,12 +76,14 @@ export class Notifier {
   }
 }
 
+const iso = (v: Date | string): string => (v instanceof Date ? v.toISOString() : String(v));
+
 const dto = (r: ChannelRow): ChannelDto => ({
   id: r.id,
   name: r.name,
   type: r.type,
   target: r.type === 'email' ? (r.config.to ?? []).join(', ') : (r.config.urlRef ?? ''),
-  createdAt: r.created_at.toISOString(),
+  createdAt: iso(r.created_at),
 });
 
 /** Notification channels per project (doc/12 §5). Managed with alerts:write; used by alerts and automations. */

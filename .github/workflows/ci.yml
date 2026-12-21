@@ -163,6 +163,9 @@ jobs:
       - name: Migrate and start API, jobs and web
         run: |
           cp apps/server/.env.example apps/server/.env
+          if [ "${{ matrix.suite }}" = "phase3" ]; then
+            printf '\nMCP_ENABLED=true\nMCP_WRITE_ENABLED=true\n' >> apps/server/.env
+          fi
           pnpm --filter @lkc/server db:migrate
           cd apps/server
           ROLE=api nohup pnpm exec tsx --conditions=source --env-file=.env src/main.ts > "$RUNNER_TEMP/api.log" 2>&1 &

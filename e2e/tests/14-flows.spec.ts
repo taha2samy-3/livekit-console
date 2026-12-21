@@ -76,7 +76,7 @@ test('14. flows create, diagram view, publish, crash checkpoint and resume', asy
       data: {
         expectedSeq: afterTool.run.seq,
         workerId: 'e2e-worker-1',
-        event: 'failed',
+        event: 'node_failed',
         nodeId: 'end',
         status: 'failed',
         error: 'OOMKilled during final response',
