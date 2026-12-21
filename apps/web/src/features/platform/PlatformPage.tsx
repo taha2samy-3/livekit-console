@@ -1,4 +1,5 @@
 import { PlatformTelemetrySection } from '../ops/SettingsPage';
+import { PlatformMcpSection } from '../phase3/PlatformMcpSection';
 import { Link } from '@tanstack/react-router';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -217,6 +218,7 @@ export function PlatformPage() {
         </section>
 
         <PlatformTelemetrySection />
+        <PlatformMcpSection enabled={enabled} />
       </main>
     </div>
   );

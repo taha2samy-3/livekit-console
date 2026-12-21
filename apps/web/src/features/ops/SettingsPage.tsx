@@ -220,6 +220,28 @@ function SettingsForm({ project, initial }: { project: string; initial: ProjectS
           </Field>
         </div>
       </Section>
+      <Section title={t('settings.mcp.title')}>
+        <label className="flex items-center gap-2">
+          <input
+            type="checkbox"
+            className="size-4"
+            checked={s.mcp.allowed}
+            onChange={(e) => setS({ ...s, mcp: { ...s.mcp, allowed: e.target.checked } })}
+          />
+          {t('settings.mcp.allowed')}
+        </label>
+        <label className="flex items-center gap-2">
+          <input
+            type="checkbox"
+            className="size-4"
+            checked={s.mcp.writeAllowed}
+            disabled={!s.mcp.allowed}
+            onChange={(e) => setS({ ...s, mcp: { ...s.mcp, writeAllowed: e.target.checked } })}
+          />
+          {t('settings.mcp.writeAllowed')}
+        </label>
+        <p className="text-[13px] text-muted">{t('settings.mcp.hint')}</p>
+      </Section>
       {error ? (
         <p role="alert" className="text-error">
           {error}

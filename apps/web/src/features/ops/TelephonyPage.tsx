@@ -21,6 +21,7 @@ import { EmptyState, ErrorState, Skeleton } from '../../components/ui/states';
 import { useToast } from '../../components/ui/Toaster';
 import { formatDateTime } from '../../lib/format';
 import { useCan } from '../../lib/session';
+import { SavedViewsBar } from '../phase3/SavedViewsBar';
 import { Field, PageHeader, Table, input } from '../media/ui';
 import {
   runTestCall,
@@ -79,6 +80,12 @@ function Calls({ project }: { project: string }) {
 
   return (
     <div className="flex flex-col gap-3">
+      <SavedViewsBar
+        project={project}
+        scope="sip-calls"
+        params={{ state }}
+        onApply={(p) => setState(p.state === 'ended' ? 'ended' : 'live')}
+      />
       <div className="flex flex-wrap items-center gap-2">
         {(['live', 'ended'] as const).map((s) => (
           <Button

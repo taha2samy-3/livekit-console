@@ -22,6 +22,7 @@
 | 015 | Storage التسجيلات (S3 خارجي ولا MinIO) | **Open** (قبل Phase 2) |
 | 016 | Postgres managed ولا CloudNativePG | **Open** (قبل production Phase 1) |
 | 017 | الـ OTel backend المستهدف (SigNoz؟ Grafana؟) | **Open** (قبل Phase 2، والتصميم مستقل عنه) |
+| 018 | **AI Flow Builder diagram & model (P3-11, still deferred):** Hybrid model (`Single Prompt` + `AgentTask`/`TaskGroup` + `Tools`/`Handoff`), **Top-to-Bottom** flow direction, and **dual view** over one JSON definition: keyboard-editable List/Tree editor (WCAG 2.5.7 / RTL) + `@xyflow/react` canvas with `ELKjs` (or `Dagre` for simple flows). Not implemented until ADR-009 is approved. | Accepted (design only; deferred) |
 
 ---
 

@@ -10,6 +10,7 @@ import { EmptyState, ErrorState, Skeleton } from '../../components/ui/states';
 import { useToast } from '../../components/ui/Toaster';
 import { formatDateTime } from '../../lib/format';
 import { useCan } from '../../lib/session';
+import { SavedViewsBar } from '../phase3/SavedViewsBar';
 import {
   useDeleteRecording,
   useLegalHold,
@@ -52,6 +53,19 @@ export function RecordingsPage({ project, room }: { project: string; room: strin
   return (
     <div className="flex flex-col gap-4">
       <PageHeader title={t('recordings.title')} />
+      <SavedViewsBar
+        project={project}
+        scope="recordings"
+        params={room ? { room } : {}}
+        onApply={(p) =>
+          void navigate({
+            to: '/p/$project/recordings',
+            params: { project },
+            search: { room: p.room ?? '' },
+            replace: true,
+          })
+        }
+      />
       {targets.data?.length === 0 ? (
         <p
           role="note"

@@ -18,6 +18,8 @@ const ROUTES = [
   'telephony',
   'agents',
   'events',
+  'automations',
+  'alerts',
   'settings',
 ];
 

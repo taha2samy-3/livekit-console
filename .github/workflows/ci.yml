@@ -268,3 +268,17 @@ jobs:
       - name: Collector logs
         if: failure()
         run: docker logs otel | tail -n 50; cat "$RUNNER_TEMP/otel/otel.json" | head -c 4000 || true
+
+  keycloak-spi:
+    name: Keycloak Event Listener SPI (Maven)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Compile, test, and package SPI JAR
+        run: mvn -f deploy/keycloak-spi/pom.xml -B test package

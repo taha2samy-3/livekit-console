@@ -31,6 +31,8 @@ Console بواجهة رسومية **بيتحكم** في LiveKit self-hosted عل
 | 19 | [phase1-gaps](19-phase1-gaps.md) | الناقص من Phase 1 وحالته |
 | 20 | [phase2-plan](20-phase2-plan.md) | **خطة تنفيذ Phase 2** (M0 لـ M6) وحالتها |
 | 21 | [phase2-gaps](21-phase2-gaps.md) | الناقص بعد PR A، ومحتوى PR B، والثغرات المقبولة |
+| 22 | [mcp-connect](22-mcp-connect.md) | Connecting Claude, IDEs, and MCP Inspector to `/mcp` |
+| 23 | [agent-and-client-telemetry](23-agent-and-client-telemetry.md) | Agent observability (P3-06) & client-side connection telemetry (P3-10) |
 | — | [CHANGELOG](CHANGELOG.md) | **قرارات التنفيذ** والفروق عن الوثائق (مرجع) |
 
 ## ملخص في 7 نقط
