@@ -15,6 +15,7 @@ import { eventRoutes, type EventRouteDeps } from './routes/events.js';
 import { mediaRoutes, type MediaDeps } from './routes/media.js';
 import { opsRoutes, type OpsDeps } from './routes/ops.js';
 import { phase3Routes, type Phase3Deps } from './routes/phase3.js';
+import { flowRoutes, type FlowDeps } from './routes/flows.js';
 import { mcpRoutes, type McpRouteDeps } from './routes/mcp.js';
 import { keycloakEventRoutes, type KeycloakEventDeps } from './routes/keycloakEvents.js';
 import type { ConsoleEventWriter } from '../services/wideEvents.js';
@@ -48,6 +49,8 @@ export type AppDeps = {
   ops?: OpsDeps;
   /** Phase 3: automations, alerts, channels, list views, move/RPC, MCP switches. */
   phase3?: Phase3Deps;
+  /** P3-11 AI Flow Builder & crash-recovery checkpointing (ADR-009 / ADR-018). */
+  flows?: FlowDeps;
   /** MCP server on /mcp (doc/10); the Bearer check uses `oidc`. */
   mcp?: Omit<McpRouteDeps, 'oidc'>;
   /** Keycloak Event Listener SPI receiver (P3-07); only when KEYCLOAK_EVENTS_SECRET is set. */
@@ -186,6 +189,7 @@ export async function buildApp(d: AppDeps): Promise<FastifyInstance> {
   if (d.media) await mediaRoutes(app, { ...d.media, registry: d.registry });
   if (d.ops) await opsRoutes(app, { ...d.ops, registry: d.registry });
   if (d.phase3) await phase3Routes(app, { ...d.phase3, registry: d.registry });
+  if (d.flows) await flowRoutes(app, { ...d.flows, registry: d.registry });
   if (d.mcp) await mcpRoutes(app, { ...d.mcp, oidc: d.oidc });
   if (d.keycloakEvents) await keycloakEventRoutes(app, d.keycloakEvents);
   return app;

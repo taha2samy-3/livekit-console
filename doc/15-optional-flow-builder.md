@@ -58,10 +58,11 @@ flowchart LR
 - **Immutable versions:** الـ version اللي اتنشرت متتعدلش.
 - **Validation** قبل الـ publish: مفيش nodes مفصولة، وكل variable متعرّف، وكل prompt و credential موجود.
 - **Accessibility:** الـ canvas (React Flow) **لازم** يبقى ليه **List view** بديل (شجرة تتعدّل بالكيبورد) عشان WCAG 2.5.7، واتجاه الـ flow من فوق لتحت (يتجنب مشكلة RTL).
-- **Decided diagram & modeling shape (ADR-018, 2026-12-21 — still deferred):**
-  - **Model:** Hybrid (`Single Prompt` + LiveKit `AgentTask` / `TaskGroup` + `Tools` / `Handoff`), not a rigid freeform node-edge state machine (voice callers backtrack and answer out of order).
-  - **Layout:** Top-to-Bottom (`TB` / `DOWN`) so RTL/LTR does not invert edge direction.
-  - **UI library:** Dual view over one JSON source of truth — keyboard-editable List/Tree editor (default accessible path, WCAG 2.5.7) + **`@xyflow/react`** canvas with **`ELKjs`** layered auto-layout (`Dagre` is acceptable for small linear flows). Rejected: `Rete.js` (heavier data-flow engine boilerplate) and `JointJS` (SVG/BPMN-first, commercial license).
+- **Decided diagram, layout & crash-recovery architecture (ADR-009 / ADR-018, 2026-12-21 — approved):**
+  - **Model:** Hybrid (`Single Prompt` + LiveKit `AgentTask` / `TaskGroup` + `Tools` / `Handoff`), not a rigid freeform node-edge state machine.
+  - **Layout:** Top-to-Bottom (`TB`) so RTL/LTR does not invert edge direction.
+  - **UI library:** Dual view over one JSON source of truth — keyboard-editable List/Tree editor (default accessible path, WCAG 2.5.7) + lazy-loaded **`@xyflow/react`** canvas with **`@dagrejs/dagre`** (~60KB synchronous TB layout, replacing ~1.5MB `ELKjs`). Canvas `--xy-*` tokens bind to semantic design tokens so Light, Dark, and High Contrast all pass WCAG AA.
+  - **Crash recovery & resumability (critical):** Every execution creates a `flow_runs` row pinned to an immutable `flow_version`, tracking `current_node_id`, monotonic `seq` (optimistic locking), `attempt`, `lease_owner`/`lease_expires_at`, collected variables (`state_json`), and `completed_tools` (idempotency keys so side-effecting HTTP/MCP tools are never re-run twice after a crash). Every step appends to `flow_checkpoints`. On restart, the worker calls `resume` to reclaim expired leases and continue from the exact node.
 - **Secrets:** الـ flow بيشاور على اسم credential. والـ worker بياخد القيمة من K8s Secret، **مش** من الـ flow JSON.
 - **SSRF:** HTTP و MCP tools بـ allowlist، و منع private ranges.
 - **Observability:** الـ worker يبعت OTel traces (span لكل block)، و `trace_id` deterministic من `room_sid` (شوف [12 §3.2](12-observability.md)).

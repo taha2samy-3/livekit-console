@@ -13,7 +13,7 @@
 | 006 | Postgres + pg-boss، ومن غير Redis إضافي للـ Console | Accepted (default) |
 | 007 | Deprovisioning: polling + reconcile في Phase 1، و SPI اختياري في Phase 3 | Accepted (default) |
 | 008 | MCP = نفس الـ Service Layer، و Keycloak authorization server | Accepted |
-| 009 | AI Flow Builder **مؤجّل/اختياري**، و Automations بدله في Phase 3 | **Open** (قبل Phase 3) |
+| 009 | AI Flow Builder (P3-11): **approved** with mandatory **crash-recovery checkpointing** (`flow_runs` + `flow_checkpoints`) so restarted workers resume at the exact node without repeating completed tool calls | Accepted |
 | 010 | OTel: الـ Console بيبعت لـ Collector واحد، والـ Collector بيوزّع | Accepted (default) |
 | 011 | Wide events في Postgres أولاً، و ClickHouse لو الحجم كبر | Accepted (default) |
 | 012 | Identity = Keycloak `sub` | Accepted |
@@ -22,7 +22,7 @@
 | 015 | Storage التسجيلات (S3 خارجي ولا MinIO) | **Open** (قبل Phase 2) |
 | 016 | Postgres managed ولا CloudNativePG | **Open** (قبل production Phase 1) |
 | 017 | الـ OTel backend المستهدف (SigNoz؟ Grafana؟) | **Open** (قبل Phase 2، والتصميم مستقل عنه) |
-| 018 | **AI Flow Builder diagram & model (P3-11, still deferred):** Hybrid model (`Single Prompt` + `AgentTask`/`TaskGroup` + `Tools`/`Handoff`), **Top-to-Bottom** flow direction, and **dual view** over one JSON definition: keyboard-editable List/Tree editor (WCAG 2.5.7 / RTL) + `@xyflow/react` canvas with `ELKjs` (or `Dagre` for simple flows). Not implemented until ADR-009 is approved. | Accepted (design only; deferred) |
+| 018 | **AI Flow Builder diagram & recovery (P3-11):** Hybrid model (`Single Prompt` + `AgentTask`/`TaskGroup` + `Tools`/`Handoff`), **Top-to-Bottom** layout, **dual view** over one JSON definition: keyboard-editable List/Tree editor (WCAG 2.5.7 / RTL) + lazy-loaded `@xyflow/react` canvas with `@dagrejs/dagre` layered TB auto-layout (`--xy-*` bound to semantic tokens). Every run persists pinned `flow_version`, `current_node_id`, `seq`, `state_json`, `completed_tools` (idempotency keys), and leases in `flow_runs` + append-only `flow_checkpoints` for crash recovery. | Accepted |
 
 ---
 

@@ -32,7 +32,8 @@
     "agents": "Agents",
     "settings": "Project settings",
     "automations": "Automations",
-    "alerts": "Alerts"
+    "alerts": "Alerts",
+    "flows": "Flows"
   },
   "top": {
     "project": "Project",
@@ -1110,5 +1111,72 @@
       "slack": "Slack",
       "email": "Email"
     }
+  },
+  "flows": {
+    "title": "Flows",
+    "new": "New flow",
+    "newTitle": "Create flow",
+    "name": "Name",
+    "slug": "Slug",
+    "slugHint": "3–50 lowercase letters, digits, or dashes (e.g. support-intake)",
+    "emptyTitle": "No flows yet",
+    "emptyBody": "Create a hybrid voice/agent flow with visual diagrams and crash-recovery checkpoints.",
+    "created": "Flow created",
+    "deleted": "Flow deleted",
+    "deleteTitle": "Delete flow",
+    "deleteBody": "Delete \"{name}\" and all its versions and runs?",
+    "versionTag": "v{v}",
+    "stagingTag": "staging v{v}",
+    "prodTag": "prod v{v}",
+    "viewList": "List view",
+    "viewDiagram": "Diagram",
+    "canvasLabel": "Flow diagram (top to bottom)",
+    "runs": "Runs",
+    "runsTitle": "Runs & crash recovery",
+    "noRuns": "No runs yet",
+    "noRunsBody": "Started runs record checkpoints per node so workers can resume after a crash.",
+    "saveDraft": "Save draft",
+    "draftSaved": "Saved draft v{v}",
+    "publish": "Publish",
+    "publishTitle": "Publish v{v}",
+    "published": "Published v{v} to {env}",
+    "environment": "Environment",
+    "env": {
+      "staging": "Staging",
+      "production": "Production"
+    },
+    "validationIssues": "{count} validation issue(s) must be fixed before publishing",
+    "issueBadge": "Issue",
+    "nodeType": "Type",
+    "nodeLabel": "Label",
+    "nodeId": "ID",
+    "nextStep": "Next step",
+    "moveUp": "Move step up",
+    "moveDown": "Move step down",
+    "addNode": "Add step",
+    "variable": "Variable name",
+    "idempotencyKey": "Idempotency key",
+    "idempotencyHint": "Prevents double execution when resuming after a crash (e.g. ticket-42-update)",
+    "overlayBanner": "Inspecting run (v{v}, attempt {attempt}) · resume node: {node}",
+    "clearOverlay": "Clear run overlay",
+    "runMeta": "node={node} · seq={seq} · attempt={attempt}",
+    "inspectDiagram": "Show on diagram",
+    "resume": "Resume run",
+    "resumedAt": "Run resumed at node {node}",
+    "runStatus": {
+      "running": "Running",
+      "waiting_input": "Waiting",
+      "resuming": "Resuming",
+      "completed": "Completed",
+      "failed": "Failed"
+    },
+    "runState": {
+      "pending": "Pending",
+      "active": "Active",
+      "done": "Done",
+      "failed": "Failed",
+      "resumed": "Resumed"
+    },
+    "nodeOption": "{label} ({id})"
   }
 }

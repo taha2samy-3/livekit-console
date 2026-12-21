@@ -32,7 +32,8 @@
     "agents": "الـ Agents",
     "settings": "إعدادات المشروع",
     "automations": "الأتمتة",
-    "alerts": "التنبيهات"
+    "alerts": "التنبيهات",
+    "flows": "المخططات (Flows)"
   },
   "top": {
     "project": "المشروع",
@@ -1110,5 +1111,72 @@
       "slack": "Slack",
       "email": "بريد إلكتروني"
     }
+  },
+  "flows": {
+    "title": "المخططات (Flows)",
+    "new": "مخطط جديد",
+    "newTitle": "إنشاء مخطط",
+    "name": "الاسم",
+    "slug": "المعرّف (Slug)",
+    "slugHint": "3 إلى 50 حرف صغير أو رقم أو شرطة (مثال: support-intake)",
+    "emptyTitle": "مفيش مخططات لسه",
+    "emptyBody": "اعمل مخطط صوتي/agent هجين مع عرض مرئي واستكمال تلقائي بعد أي وقوع.",
+    "created": "تم إنشاء المخطط",
+    "deleted": "تم حذف المخطط",
+    "deleteTitle": "حذف المخطط",
+    "deleteBody": "حذف \"{name}\" وكل إصداراته وتشغيلاته؟",
+    "versionTag": "v{v}",
+    "stagingTag": "staging v{v}",
+    "prodTag": "prod v{v}",
+    "viewList": "عرض القائمة",
+    "viewDiagram": "مخطط",
+    "canvasLabel": "مخطط التدفق (من فوق لتحت)",
+    "runs": "التشغيلات",
+    "runsTitle": "التشغيلات والاستكمال بعد الوقوع",
+    "noRuns": "مفيش تشغيلات لسه",
+    "noRunsBody": "كل تشغيل بيسجّل checkpoint لكل خطوة عشان الـ worker يكمّل من مكانه لو وقع.",
+    "saveDraft": "حفظ مسودة",
+    "draftSaved": "اتحفظت المسودة v{v}",
+    "publish": "نشر",
+    "publishTitle": "نشر الإصدار v{v}",
+    "published": "تم نشر v{v} إلى {env}",
+    "environment": "البيئة",
+    "env": {
+      "staging": "Staging",
+      "production": "Production"
+    },
+    "validationIssues": "{count} مشكلة لازم تتصلح قبل النشر",
+    "issueBadge": "مشكلة",
+    "nodeType": "النوع",
+    "nodeLabel": "العنوان",
+    "nodeId": "ID",
+    "nextStep": "الخطوة التالية",
+    "moveUp": "تحريك لأعلى",
+    "moveDown": "تحريك لأسفل",
+    "addNode": "إضافة خطوة",
+    "variable": "اسم المتغير",
+    "idempotencyKey": "مفتاح عدم التكرار (Idempotency Key)",
+    "idempotencyHint": "بيمنع تنفيذ الأداة مرتين لما الـ worker يكمّل بعد وقوع (مثال: ticket-42-update)",
+    "overlayBanner": "معاينة تشغيل (v{v}، محاولة {attempt}) · نقطة الاستكمال: {node}",
+    "clearOverlay": "إخفاء حالة التشغيل",
+    "runMeta": "node={node} · seq={seq} · attempt={attempt}",
+    "inspectDiagram": "عرض على المخطط",
+    "resume": "استكمال التشغيل",
+    "resumedAt": "تم استكمال التشغيل عند {node}",
+    "runStatus": {
+      "running": "شغّال",
+      "waiting_input": "منتظر",
+      "resuming": "بيستكمل",
+      "completed": "مكتمل",
+      "failed": "فشل"
+    },
+    "runState": {
+      "pending": "منتظر",
+      "active": "نشط",
+      "done": "تم",
+      "failed": "فشل",
+      "resumed": "استُكمل"
+    },
+    "nodeOption": "{label} ({id})"
   }
 }
