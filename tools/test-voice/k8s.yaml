@@ -1,0 +1,95 @@
+# Minimal Kubernetes manifest to deploy the test voice app to a cluster.
+# Replace placeholder values in the Secret and PUBLIC_URL/LIVEKIT_URL before applying.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: livekit-test-voice-secret
+type: Opaque
+stringData:
+  SESSION_SECRET: 'CHANGE-ME-TO-AT-LEAST-32-RANDOM-CHARS'
+  LIVEKIT_API_KEY: 'CHANGE-ME'
+  LIVEKIT_API_SECRET: 'CHANGE-ME'
+  OIDC_CLIENT_SECRET: 'CHANGE-ME'
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: livekit-test-voice
+  labels:
+    app: livekit-test-voice
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: livekit-test-voice
+  template:
+    metadata:
+      labels:
+        app: livekit-test-voice
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+      containers:
+        - name: web
+          image: ghcr.io/taha2samy-3/livekit-test-voice:latest
+          ports:
+            - containerPort: 3000
+          env:
+            - name: PUBLIC_URL
+              value: 'https://test-voice.example.com'
+            - name: LIVEKIT_URL
+              value: 'wss://livekit.example.com'
+            - name: ROOM_PREFIX
+              value: 'demo--'
+            - name: DEFAULT_ROOM
+              value: 'voice-test'
+            - name: OIDC_ISSUER
+              value: 'https://keycloak.example.com/realms/your-realm'
+            - name: OIDC_CLIENT_ID
+              value: 'livekit-test-voice'
+            - name: ALLOW_GUEST_LOGIN
+              value: 'false'
+            - name: SESSION_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: livekit-test-voice-secret
+                  key: SESSION_SECRET
+            - name: LIVEKIT_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: livekit-test-voice-secret
+                  key: LIVEKIT_API_KEY
+            - name: LIVEKIT_API_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: livekit-test-voice-secret
+                  key: LIVEKIT_API_SECRET
+            - name: OIDC_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: livekit-test-voice-secret
+                  key: OIDC_CLIENT_SECRET
+          readinessProbe:
+            httpGet:
+              path: /api/healthz
+              port: 3000
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              memory: 256Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: livekit-test-voice
+spec:
+  selector:
+    app: livekit-test-voice
+  ports:
+    - port: 80
+      targetPort: 3000

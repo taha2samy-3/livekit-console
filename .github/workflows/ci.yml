@@ -282,3 +282,12 @@ jobs:
           cache: maven
       - name: Compile, test, and package SPI JAR
         run: mvn -f deploy/keycloak-spi/pom.xml -B test package
+
+  test-voice:
+    name: Test voice app (Next.js Docker build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: Typecheck and build Next.js test-voice image
+        run: docker build -t lkc-test-voice:ci tools/test-voice
