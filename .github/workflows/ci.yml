@@ -132,6 +132,10 @@ jobs:
             tests: tests/11
             profiles: --profile media --profile storage --profile sip
             services: postgres keycloak redis livekit s3 sip
+          - suite: phase3
+            tests: tests/13 tests/14 tests/15
+            profiles: --profile media --profile storage
+            services: postgres keycloak redis livekit egress ingress s3
     steps:
       - uses: actions/checkout@v7
       - uses: jdx/mise-action@v5
