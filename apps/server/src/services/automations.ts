@@ -27,6 +27,8 @@ import type { ProjectContext, ProjectRegistry } from './projects.js';
 import { fromLiveKitRoom } from './roomScope.js';
 import type { RoomService } from './rooms.js';
 
+const iso = (v: Date | string): string => (v instanceof Date ? v.toISOString() : String(v));
+
 type AutomationRow = {
   id: string;
   project_id: string;
@@ -36,8 +38,8 @@ type AutomationRow = {
   conditions: AutomationCondition[];
   actions: AutomationAction[];
   created_by_sub: string | null;
-  updated_at: Date;
-  last_run_at: Date | null;
+  updated_at: Date | string;
+  last_run_at: Date | string | null;
   last_status: string | null;
 };
 
@@ -49,8 +51,8 @@ const dto = (r: AutomationRow): AutomationDto => ({
   conditions: r.conditions,
   actions: r.actions,
   createdBy: r.created_by_sub,
-  updatedAt: r.updated_at.toISOString(),
-  lastRunAt: r.last_run_at?.toISOString() ?? null,
+  updatedAt: iso(r.updated_at),
+  lastRunAt: r.last_run_at ? iso(r.last_run_at) : null,
   lastStatus: r.last_status,
 });
 
@@ -184,7 +186,7 @@ export class AutomationService {
     return res.rows.map((r) => ({
       id: r.id,
       automationId: r.automation_id,
-      at: r.at.toISOString(),
+      at: iso(r.at),
       trigger: r.trigger,
       status: r.status,
       detail: r.detail,

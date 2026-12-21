@@ -23,11 +23,13 @@ export const VIEW_PERMISSION: Record<Exclude<SavedViewScope, 'events'>, Permissi
   'sip-calls': 'sip:read',
 };
 
+const iso = (v: Date | string): string => (v instanceof Date ? v.toISOString() : String(v));
+
 type Row = {
   id: string;
   name: string;
   query: { params?: Record<string, string> };
-  created_at: Date;
+  created_at: Date | string;
 };
 
 function scopeOf(raw: string): Exclude<SavedViewScope, 'events'> {
@@ -59,7 +61,7 @@ export class ListViewService {
       id: r.id,
       name: r.name,
       params: r.query.params ?? {},
-      createdAt: r.created_at.toISOString(),
+      createdAt: iso(r.created_at),
     }));
   }
 
@@ -93,7 +95,7 @@ export class ListViewService {
             id: r.id,
             name: r.name,
             params: r.query.params ?? {},
-            createdAt: r.created_at.toISOString(),
+            createdAt: iso(r.created_at),
           };
         } catch (err) {
           if (isDuplicate(err))

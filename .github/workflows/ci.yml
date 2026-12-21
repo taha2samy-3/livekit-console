@@ -132,6 +132,10 @@ jobs:
             tests: tests/11
             profiles: --profile media --profile storage --profile sip
             services: postgres keycloak redis livekit s3 sip
+          - suite: phase3
+            tests: tests/13 tests/14 tests/15
+            profiles: --profile media --profile storage
+            services: postgres keycloak redis livekit egress ingress s3
     steps:
       - uses: actions/checkout@v7
       - uses: jdx/mise-action@v5
@@ -159,6 +163,9 @@ jobs:
       - name: Migrate and start API, jobs and web
         run: |
           cp apps/server/.env.example apps/server/.env
+          if [ "${{ matrix.suite }}" = "phase3" ]; then
+            printf '\nMCP_ENABLED=true\nMCP_WRITE_ENABLED=true\n' >> apps/server/.env
+          fi
           pnpm --filter @lkc/server db:migrate
           cd apps/server
           ROLE=api nohup pnpm exec tsx --conditions=source --env-file=.env src/main.ts > "$RUNNER_TEMP/api.log" 2>&1 &
